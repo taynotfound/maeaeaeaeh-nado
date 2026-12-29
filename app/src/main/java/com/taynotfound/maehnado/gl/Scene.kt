@@ -346,7 +346,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             val a = i * TAU / 8 + .2f; val len = if (landed) 88f else 44f; val slap = sin(t * 8f + i * 2.3f)
             for (q in 1..13) {
                 val u = q / 13f; val y = if (landed) max(4f, 9f + u * (1f - u) * 40f + max(0f, slap) * u * u * 78f) else 10f - u * 30f + slap * u * 9f
-                val r = 7.6f * (1.1f - u * .85f)
+                val r = 7.8f * (1.1f - u * .6f)
                 put(Model.SUCKER_BALL, m.set(k).t(cos(a + slap * u * .25f) * len * u, y, sin(a + slap * u * .25f) * len * u).s(r * scale))
             }
         }
