@@ -11,7 +11,9 @@ Ein Tornado verwüstet die Welt, Ort für Ort. Natives Android-Spiel in Kotlin, 
 - Die Leute reden mit, der Liveticker kommentiert, und wer beim Abriss auf dem Klo saß, liest weiter.
 - Ziel-Verwüstung erreicht: Eine Ziege lacht dich an. Puste leer: Ein abgerissener Tentakel klatscht auf den Bildschirm, und eine Fliege interessiert sich dafür.
 - Ab dem zweiten Ort bläst der Wetterdienst mit kalter Luft zurück.
-- Die Welt besteht aus 7 Kontinenten, 14 Regionen und 42 Orten. Länder gibt es absichtlich nicht.
+- Die Welt besteht aus 11 Kontinenten, 22 Regionen und 66 Orten. Vier davon stehen in keinem Atlas: Atlantis, Mond, Hölle, Schlaraffenland. Länder gibt es absichtlich nicht.
+- Den letzten Ort jedes Kontinents verteidigt ein **Endgegner**, vom Ordnungsamt bis zur Waschmaschine im Schleudergang. Erst wenn er weg ist, lacht die Ziege.
+- Zwischendurch passiert **Unbestelltes**: Kuhregen, Disco, Pizza, Schlussverkauf, Riesenwuchs und Bohneneintopf.
 
 | Upgrade | Wirkung |
 | --- | --- |
@@ -20,6 +22,9 @@ Ein Tornado verwüstet die Welt, Ort für Ort. Natives Android-Spiel in Kotlin, 
 | Haie | Suchen sich Häuser und beißen sie auf |
 | Tintenfische | Ohrfeigen alles im Umkreis, Tinte legt den Wetterdienst lahm |
 | Dixi-Klos | Flächenschaden |
+| Omas | Steigen aus und hauen mit der Handtasche auf Häuser |
+| Kühe | Fliegen erst, landen dann |
+| Blaskapelle | Uff. Ta. Alles im Umkreis wackelt. |
 | Dicke Luft, Rückenwind, Raucherlunge | Größe und Kraft, Tempo, Puste |
 
 ## Bauen

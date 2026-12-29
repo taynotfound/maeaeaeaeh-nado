@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.pow
@@ -261,6 +262,12 @@ class Art(val sign: Typeface, val loud: Typeface) {
         Up.HAIE -> { c.save(); c.translate(3f, 2f); c.scale(.85f, .85f); shark(c, .5f + .5f * sin(t * 6f)); c.restore() }
         Up.TINTE -> { c.save(); c.translate(0f, 6f); c.scale(.9f, .9f); squid(c, t * .5f, 24f); c.restore() }
         Up.DIXI -> { c.save(); c.translate(0f, 2f); c.scale(.9f, .9f); dixi(c); c.restore() }
+        Up.OMAS -> { seg(c, 9f, -2f, 13f + 3f * sin(t * 8f), -13f, INK, 4f); round(c, 6f + 5f * sin(t * 8f), -22f, 20f + 5f * sin(t * 8f), -11f, 3f, INK); round(c, 8f + 5f * sin(t * 8f), -20f, 18f + 5f * sin(t * 8f), -13f, 2f, RED)
+            round(c, -10f, -3f, 10f, 20f, 7f, INK); round(c, -8f, -1f, 8f, 18f, 6f, 0xFF7E5AA8.toInt()); oval(c, 0f, -20f, 6f, 5.6f, INK); oval(c, 0f, -20f, 4.4f, 4f, 0xFFDCDCE4.toInt()); oval(c, 0f, -9f, 11f, 10.5f, INK); oval(c, 0f, -11f, 9.4f, 8f, 0xFFDCDCE4.toInt()); oval(c, 0f, -7f, 8f, 7.4f, FLESH)
+            ovalLine(c, -3.4f, -7.4f, 2.6f, 2.6f, INK, 1.4f); ovalLine(c, 3.4f, -7.4f, 2.6f, 2.6f, INK, 1.4f); seg(c, -2f, -2.4f, 2f, -2.4f, INK, 1.6f) }
+        Up.KUEHE -> { round(c, -15f, -14f, 15f, 12f, 11f, INK); round(c, -13f, -12f, 13f, 10f, 9f, WHITE); oval(c, -8f, -7f, 5f, 4.4f, INK); oval(c, -17f, -7f, 5f, 3.4f, INK); oval(c, 17f, -7f, 5f, 3.4f, INK); seg(c, -8f, -14f, -10f, -20f, INK, 3.6f); seg(c, 8f, -14f, 10f, -20f, INK, 3.6f)
+            oval(c, 0f, 9f, 13f, 8.6f, INK); oval(c, 0f, 9f, 11f, 6.8f, PINK); oval(c, -4f, 8f, 1.7f, 2.2f, INK); oval(c, 4f, 8f, 1.7f, 2.2f, INK); oval(c, -5f, -3f, 3.2f, 3.6f, WHITE); oval(c, -5f, -3f, 1.7f, 2.2f, INK); oval(c, 6f, -3f, 1.7f, 2.2f, INK) }
+        Up.TUBA -> { val b = 1f + .08f * abs(sin(t * 5f)); c.save(); c.scale(b, b); oval(c, 2f, 6f, 14f, 13f, INK); oval(c, 2f, 6f, 11.6f, 10.6f, YELLOW); oval(c, 2f, 6f, 6.6f, 5.6f, INK); oval(c, 2f, 6f, 4.4f, 3.4f, 0xFFF4EFE2.toInt()); seg(c, -8f, 4f, -7f, -13f, INK, 9f); seg(c, -8f, 4f, -7f, -13f, YELLOW, 5.4f); oval(c, -7f, -15f, 12f, 6.4f, INK); oval(c, -7f, -15f, 10f, 4.6f, YELLOW); oval(c, -7f, -15f, 6.6f, 2.6f, INK); seg(c, 14f, 2f, 18f, -8f, INK, 3.6f); c.restore() }
         Up.GROESSE -> tornado(c, 0f, 20f, 11f, t, 0f, .5f, 0f, 0)
         Up.TEMPO -> { for (k in 0..2) { val w = 9f + k * 4f + sin(t * 4 + k) * 2f; val y = -10f + k * 10f; path.rewind(); path.moveTo(-18f, y); path.lineTo(w - 6f, y); path.quadTo(w + 5f, y - 1f, w, y - 7f); line.color = INK; line.strokeWidth = 6.5f; c.drawPath(path, line); line.color = WHITE; line.strokeWidth = 3f; c.drawPath(path, line) }; Unit }
         Up.PUSTE -> { val b = 1f + .07f * sin(t * 3f); c.save(); c.scale(b, b); seg(c, 0f, -19f, 0f, -4f, INK, 7f); seg(c, 0f, -19f, 0f, -4f, PINK, 4f); for (sd in intArrayOf(-1, 1)) { oval(c, sd * 9f, 4f, 8.6f, 13.5f, INK); oval(c, sd * 9f, 4f, 7f, 12f, PINK); seg(c, sd * 2f, -4f, sd * 9f, 3f, INK, 2f) }; c.restore() }

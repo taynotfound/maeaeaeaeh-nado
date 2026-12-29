@@ -1,18 +1,22 @@
 package com.taynotfound.maehnado
 
 /** Die Welt besteht aus Kontinenten, Regionen und Orten. Laender gibt es absichtlich nicht. */
-enum class Theme(ground: Long, street: Long, patch: Long, val roofs: IntArray, val walls: IntArray, val tree: Tree) {
+enum class Theme(ground: Long, street: Long, patch: Long, val roofs: IntArray, val walls: IntArray, val tree: Tree, val gravity: Float = 1f) {
     MILD(0xFFA9BC72, 0xFF6D6A73, 0xFF8FA85C, iarr(0xFFB4472F, 0xFF8D3B34, 0xFF5B5563), iarr(0xFFF1E3C6, 0xFFE4BE8C, 0xFFD9D4CF, 0xFFC98563), Tree.ROUND),
     ALPINE(0xFFC5D3B4, 0xFF757481, 0xFF9DB98B, iarr(0xFF6B4330, 0xFF4F3A3A, 0xFFE9EEF0), iarr(0xFFF7F0E2, 0xFFB98556, 0xFFD8B78D), Tree.FIR),
     WARM(0xFFD8C184, 0xFF837A74, 0xFFB7B265, iarr(0xFFC9603A, 0xFFDB8248, 0xFF9E4B3A), iarr(0xFFFFF3DD, 0xFFF3C98B, 0xFFEFA98A, 0xFF9CC4C1), Tree.PALM),
     DESERT(0xFFE3B978, 0xFF9A8272, 0xFFCF9F5F, iarr(0xFFB9764A, 0xFFD39A64, 0xFF8A5A45), iarr(0xFFF0D2A0, 0xFFDDAE77, 0xFFF8E7C8), Tree.CACTUS),
-    ICE(0xFFDCEBEF, 0xFFB6CBD6, 0xFFC8DDE6, iarr(0xFFD8222A, 0xFF2F6E8E, 0xFFE8832A), iarr(0xFFF7FBFC, 0xFFE5B93C, 0xFFBFD4DD), Tree.SPIKE);
+    ICE(0xFFDCEBEF, 0xFFB6CBD6, 0xFFC8DDE6, iarr(0xFFD8222A, 0xFF2F6E8E, 0xFFE8832A), iarr(0xFFF7FBFC, 0xFFE5B93C, 0xFFBFD4DD), Tree.SPIKE),
+    MEER(0xFFE2D3A0, 0xFF5B8A97, 0xFFBFD3A2, iarr(0xFFE8708A, 0xFFF0A04B, 0xFF7E6BC4), iarr(0xFFF7E8DC, 0xFFF6C9C0, 0xFFBFE3DC), Tree.CORAL),
+    MOND(0xFFB4B3BD, 0xFF85848F, 0xFFA09FAB, iarr(0xFF4C6FA5, 0xFFD8622A, 0xFF6E6A78), iarr(0xFFF4F4F8, 0xFFD5D8E2, 0xFFE8DCC0), Tree.FLAG, .3f),
+    HOELLE(0xFF6A3A38, 0xFF352A31, 0xFF7E3F33, iarr(0xFFD8222A, 0xFF3A2430, 0xFFF08A24), iarr(0xFF9A5A50, 0xFF7A4650, 0xFFB57A58), Tree.FLAME),
+    SUESS(0xFFFBD3DE, 0xFFA8705A, 0xFFD9F0C8, iarr(0xFFE8455A, 0xFF7A4526, 0xFF8FD0C8), iarr(0xFFFFF4DC, 0xFFF6C98A, 0xFFFFD9E4), Tree.LOLLY);
 
     val ground = ground.toInt()
     val street = street.toInt()
     val patch = patch.toInt()
 
-    enum class Tree { ROUND, FIR, PALM, CACTUS, SPIKE }
+    enum class Tree { ROUND, FIR, PALM, CACTUS, SPIKE, CORAL, FLAG, FLAME, LOLLY }
 }
 
 private fun iarr(vararg c: Long) = IntArray(c.size) { c[it].toInt() }
@@ -20,7 +24,24 @@ private fun iarr(vararg c: Long) = IntArray(c.size) { c[it].toInt() }
 class City(val name: String, val joke: String)
 class Region(val name: String, val note: String, val theme: Theme, vararg val cities: City)
 class Continent(val name: String, vararg val regions: Region)
-class Level(val index: Int, val city: City, val region: Region, val continent: Continent)
+class Level(val index: Int, val city: City, val region: Region, val continent: Continent) {
+    /** Der letzte Ort jedes Kontinents wird verteidigt. */
+    val boss get() = if (index % World.PER_CONTINENT == World.PER_CONTINENT - 1) Boss.entries[index / World.PER_CONTINENT] else null
+}
+
+enum class Boss(val title: String, val intro: String, val shot: String, vararg val lines: String) {
+    KRAUSE("Herr Krause, Ordnungsamt", "Sie wirbeln im Halteverbot!", "KNÖLLCHEN!", "Haben Sie dafür eine Genehmigung?", "Das macht 25 Euro!", "Ich notiere das!", "Zwischen 13 und 15 Uhr ist Ruhe!"),
+    ZWERG("Gernot, der Gartenzwerg", "Runter von meinem Rasen!", "HARKE!", "Ich stand hier zuerst!", "Betreten verboten!", "Ich bin größer, als ich aussehe!"),
+    LAMA("Kein Lama", "Ich bin KEIN Lama.", "SPUCKE!", "Alpaka? Frechheit!", "Ich spucke nicht. Ich niese.", "Sprich mit meinem Agenten!"),
+    MUMIE("Mumie Müller", "4500 Jahre Schlaf. Und jetzt du.", "KLOPAPIER!", "Fünf Minuten noch!", "Wer hat hier gelüftet?", "Ich hab nichts drunter!"),
+    KRAKE("Tintenfisch a. D.", "Ich kündige!", "TINTE!", "Acht Arme, acht Überstunden!", "Wo bleibt mein Zeugnis?", "Der Betriebsrat hört davon!"),
+    KUH("Elsa, nachtragend", "Du hast mich 1996 fallen lassen.", "FLADEN!", "Muh. Im Ernst: muh.", "Ich vergesse nie!", "Milch gibt es heute nicht!"),
+    KAISER("Kaiserpinguin. Echter Kaiser.", "Knie nieder! Kann ich selbst nicht.", "FISCH!", "Nööt, Untertan!", "Ein Volk, null Knie!", "Wo ist mein Frack? Ach."),
+    HAI("Hai mit Rechtsschutz", "Mein Anwalt ist auch ein Hai.", "KLAGE!", "Das wird teuer!", "Einspruch!", "Wir sehen uns vor Gericht!"),
+    MANN("Der Mann im Mond", "Besetzt. Seit 1969.", "SPÜLUNG!", "Die Aussicht war besser ohne dich!", "Hier hört dich niemand spülen!", "Houston, kein Papier!"),
+    OMA("Des Teufels Großmutter", "Du bist ja ganz dünn!", "NACHSCHLAG!", "Hast du eine Jacke dabei?", "Es ist noch Suppe da!", "In meinem Alter hat man noch gehauen!"),
+    MASCHINE("Waschmaschine, Schleudergang", "Noch 1 Minute. Seit 40 Minuten.", "SOCKE!", "E18! E18!", "Flusensieb voll!", "Eine Socke behalte ich!")
+}
 
 object World {
     val continents = listOf(
@@ -87,6 +108,42 @@ object World {
                 City("Dome Fuji", "Minus 54 Grad, gefühlt egal."),
                 City("Concordia", "Eintracht. Bis eben."),
                 City("Südpol", "Ab hier geht alles nach Norden."))),
+        Continent("Atlantis",
+            Region("Flachwasser", "Wie kommt hier Wind hin?", Theme.MEER,
+                City("Seegurkingen", "Zieht sich. Wie die Gurke."),
+                City("Bad Salzig", "Kurort. Kur ist vorbei."),
+                City("Untergang", "Gegründet 1912.")),
+            Region("Tiefsee", "Handy bitte abtrocknen", Theme.MEER,
+                City("Druckhausen", "Alles etwas platt hier."),
+                City("Flunder an der Knatter", "Liegt sowieso schon flach."),
+                City("Atlantis-Mitte", "War schon mal weg. Kennt das."))),
+        Continent("Mond",
+            Region("Vorderseite", "Kein Wind möglich. Eigentlich.", Theme.MOND,
+                City("Kraterhausen", "Loch gebucht, Loch bekommen."),
+                City("Staubingen", "Hier wischt seit Milliarden Jahren keiner."),
+                City("Käsingen", "Er ist wirklich aus Käse.")),
+            Region("Rückseite", "Kein Netz", Theme.MOND,
+                City("Funkloch-Süd", "Wie Brandenburg, nur mit Empfang."),
+                City("Leere-Ost", "Nichts los. Gleich nichts da."),
+                City("Hinterm Mond", "Und der Nachbar wohnt gleich dahinter."))),
+        Continent("Hölle",
+            Region("Vorhölle", "Bitte Nummer ziehen", Theme.HOELLE,
+                City("Wartezimmer", "Die Zeitschriften sind von 1987."),
+                City("Warteschleife", "Ihr Unwetter ist uns wichtig."),
+                City("Montagmorgen", "Dagegen hilft nur Abriss.")),
+            Region("Ganz unten", "Heiß, aber trockene Hitze", Theme.HOELLE,
+                City("Elternabend", "Wer macht den Kuchen?"),
+                City("Steuererklärung", "Bitte Belege festhalten."),
+                City("Druckerei", "PC LOAD LETTER. Niemand weiß warum."))),
+        Continent("Schlaraffenland",
+            Region("Zuckerküste", "Diabetes mit Meerblick", Theme.SUESS,
+                City("Puddingen", "Bausubstanz: wackelig."),
+                City("Bad Krokant", "Knuspert beim Einsturz."),
+                City("Karies-Süd", "Partnerstadt von Bohrer.")),
+            Region("Nachtisch", "Einer geht noch", Theme.SUESS,
+                City("Sahnestedt", "Der Wirbel schlägt sie steif."),
+                City("Omas Küche", "Du bleibst, bis der Teller leer ist."),
+                City("Dein Handy", "Bitte jetzt gut festhalten."))),
     )
 
     val levels: List<Level> = buildList {
@@ -101,6 +158,9 @@ enum class Up(val title: String, val desc: String, val baseCost: Int, val absurd
     HAIE("Haie", "Beißen Häuser. Das Meer vermissen sie nicht.", 80, true),
     TINTE("Tintenfische", "Acht Ohrfeigen gleichzeitig. Tinte legt den Wetterdienst lahm.", 110, true),
     DIXI("Dixi-Klos", "Besetzt. Bis zum Aufprall.", 130, true),
+    OMAS("Omas", "Steigen aus und hauen mit der Handtasche auf Häuser.", 90, true),
+    KUEHE("Kühe", "Fliegen zuerst. Landen danach.", 120, true),
+    TUBA("Blaskapelle", "Uff. Ta. Alles im Umkreis fällt um.", 140, true),
     GROESSE("Dicke Luft", "Mehr Umfang, mehr Wumms.", 45, false),
     TEMPO("Rückenwind", "Schneller da, schneller weg.", 40, false),
     PUSTE("Raucherlunge, geheilt", "Mehr Puste für lange Abrisse.", 40, false);
@@ -111,5 +171,5 @@ enum class Up(val title: String, val desc: String, val baseCost: Int, val absurd
         return (c / 5).toInt() * 5
     }
 
-    companion object { const val MAX = 8 }
+    companion object { const val MAX = 10 }
 }

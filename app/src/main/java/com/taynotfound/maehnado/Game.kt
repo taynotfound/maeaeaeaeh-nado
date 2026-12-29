@@ -40,6 +40,8 @@ interface Speaker : Fx {
     fun stop(s: Sfx)
     /** 0 = Stille, 1 = Menue, 2 = im Einsatz, 3 = Maehlstrom */
     fun mood(m: Int)
+    /** Tonhoehe und Musikstueck des naechsten Ortes. */
+    fun world(pitch: Float, track: Int)
     fun applySettings()
 }
 
@@ -89,6 +91,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     private var curX = 0f; private var curY = 0f
     private var held = false; private var dragged = false
     private var denied = 0f
+    private var poked = 0f; private var pokes = 0; private val splash = (System.nanoTime() / 1000 % 97).toInt()
 
     private val rf = RectF()
 
@@ -159,7 +162,9 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         val lv = IntArray(Up.entries.size) { store.level(Up.entries[it]) }
         sim = Sim(World.levels[index], lv, out, index * 977 + (System.nanoTime() / 1000 % 9999).toInt())
         paused = false; endT = 0f; fired = 0; gain = 0; offerT = 0f; wild = false; shownScrap = 0f
+        out.world(when (World.levels[index].region.theme) { Theme.MEER -> .82f; Theme.MOND -> .7f; Theme.HOELLE -> 1.15f; Theme.SUESS -> 1.3f; else -> 1f }, index / World.PER_CONTINENT % 2)
         go(Screen.PLAY)
+        out.sound(Sfx.SLIDE, .6f)
     }
 
     // ---------------------------------------------------------------- Takt
@@ -167,7 +172,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     fun update(dt: Float) {
         t += dt
         slide -= slide * min(1f, dt * 12f)
-        denied = max(0f, denied - dt)
+        denied = max(0f, denied - dt); poked = max(0f, poked - dt)
         stepDt = 0f
         val s = sim
         if (screen != Screen.PLAY || s == null) { stepDt = dt; attract(dt); return }
@@ -187,9 +192,11 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             if (s.phase == Phase.WON) {
                 cue(0, .45f) { out.sound(Sfx.GOAT_LAUGH); out.buzz(60) }
                 for (k in 0..2) cue(1 + k, 1.75f + k * .28f) { if (allMedals shr k and 1 == 1) { out.sound(Sfx.PLING, 1f, 1f + k * .25f); out.buzz(20) } }
+                cue(4, 2.75f) { out.sound(Sfx.DRUM); out.buzz(40) }
             } else {
                 cue(0, .32f) { out.sound(Sfx.SPLAT); out.buzz(260) }
-                cue(1, FLY_AT) { out.sound(Sfx.FLY) }
+                cue(1, .8f) { out.sound(Sfx.TROMBONE, .55f) }
+                cue(2, FLY_AT) { out.sound(Sfx.FLY) }
             }
         }
     }
@@ -309,8 +316,10 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         for (k in 5 downTo 1) art.text(c, "MÄHNADO", 200f, ty + k * 2.2f, 62f, INK, art.loud, Paint.Align.CENTER, 372f, 11f)
         art.text(c, "MÄHNADO", 200f, ty, 62f, YELLOW, art.loud, Paint.Align.CENTER, 372f, 11f)
         c.restore()
-        art.text(c, "Amtliche Unwetterwarnung, Stufe Ziege", 200f, ty + 40f, 22f, WHITE, art.sign, Paint.Align.CENTER, 360f, 5f)
+        art.text(c, if (poked > 0f) "»" + Jokes.poke[pokes % Jokes.poke.size] + "«" else Jokes.splash[(splash + (t / 7f).toInt()) % Jokes.splash.size], 200f, ty + 40f, 22f, WHITE, art.sign, Paint.Align.CENTER, 360f, 5f)
         val by = h - bottom - 92f
+        // Den Sturm darf man anstupsen
+        hit(40f, h * .3f, 360f, by - 20f) { pokes++; poked = 2.4f; out.sound(intArrayOf(Sfx.BURP.ordinal, Sfx.FART.ordinal, Sfx.BOING.ordinal, Sfx.DUCK.ordinal, Sfx.SHEEP.ordinal, Sfx.MOO.ordinal)[pokes % 6].let { Sfx.entries[it] }, 1f, .85f + pokes % 5 * .1f); out.buzz(20) }
         button(c, 78f, by, 322f, by + 62f, if (store.unlocked == 0) "Aufwirbeln" else "Weiterwirbeln", YELLOW, INK, 32f) { go(Screen.MAP) }
         speakerButton(c, 338f, top + 12f)
         buzzButton(c, 282f, top + 12f)
@@ -407,7 +416,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         c.save(); c.translate(52f, y + ch / 2 - 2f); c.scale(1.12f, 1.12f); art.icon(c, u, t); c.restore()
         art.text(c, u.title, 96f, y + 28f, 24f, INK, max = 184f)
         art.para(c, u.desc, 96f, y + 45f, 15f, 0xFF45424F.toInt(), 184f, 15.5f)
-        for (k in 0 until Up.MAX) { val px = 292f + k * 11.3f; art.round(c, px, y + 13f, px + 9f, y + 22f, 2f, if (k < l) INK else 0xFFD3D8D4.toInt()) }
+        for (k in 0 until Up.MAX) { val px = 292f + k * 9f; art.round(c, px, y + 13f, px + 7f, y + 22f, 2f, if (k < l) INK else 0xFFD3D8D4.toInt()) }
         button(c, 292f, y + 34f, 380f, y + 84f, if (full) "Voll" else "$price", if (ok) GREEN else 0xFFD3D8D4.toInt(), if (ok) WHITE else 0xFF59605F.toInt(), 27f) {
             if (downY < head) return@button
             if (ok) { store.coins -= price; store.setLevel(u, l + 1); out.sound(Sfx.BUY); out.buzz(25) } else { out.sound(Sfx.NOPE); if (!full) denied = .5f }
@@ -442,14 +451,14 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         for (f in s.texts) if (f.life > 0f && spot(f.x, if (f.big) 90f else 46f, f.y + 24f)) {
             val pop = 1f + max(0f, f.life - 1.15f) * 3f
             val size = (if (f.big) 36f else 19f) * pop; val half = min(165f, art.width(f.text, size, art.loud) / 2) + 8f
-            art.text(c, f.text, px.coerceIn(half, W - half), py, size, alpha(f.color, min(1f, f.life * 3f)), art.loud, Paint.Align.CENTER, 330f, if (f.life > .3f) 6f else 0f)
+            art.text(c, f.text, px.coerceIn(if (f.big) min(half + 48f, 200f) else half, W - half), py, size, alpha(f.color, min(1f, f.life * 3f)), art.loud, Paint.Align.CENTER, 330f, if (f.life > .3f) 6f else 0f)
         }
         for (b in s.bubbles) bubble(c, b)
     }
 
     private fun bubble(c: Canvas, b: Bubble) {
         val a = b.who
-        val tall = when (a.who) { Who.TRUCK -> 58f; Who.GOAT -> 46f; Who.SITTER -> 40f; Who.KID -> 34f; else -> 36f }
+        val tall = when (a.who) { Who.TRUCK -> 58f; Who.GOAT -> 46f; Who.SITTER -> 40f; Who.KID -> 34f; Who.BOSS -> 150f; else -> 36f }
         if (!spot(a.x, tall, a.y)) return
         val tx = px; val ty = py
         val pop = min(1f, b.age * 9f).let { it * (1f + .35f * (1f - it)) } * min(1f, (2.4f - b.age) * 7f).coerceAtLeast(0f)
@@ -496,6 +505,10 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         when (th) {
             Theme.MILD -> rain(c, 26, .32f)
             Theme.ICE, Theme.ALPINE -> for (k in 0 until 30) { val y = (t * (70f + k % 5 * 22f) + k * 97f) % (h + 20f) - 10f; val x = ((k * 53f + sin(t * 1.3f + k) * 22f - t * 40f) % (W + 2 * wrap) + W + 2 * wrap) % (W + 2 * wrap) - wrap; val q = 1.6f + k % 3; art.oval(c, x, y, q, q, alpha(WHITE, .85f)) }
+            Theme.MEER -> for (k in 0 until 22) { val y = h + 20f - (t * (60f + k % 5 * 20f) + k * 97f) % (h + 40f); val x = -wrap + (k * 61.7f) % (W + 2 * wrap) + sin(t * 2f + k) * 9f; art.ovalLine(c, x, y, 3f + k % 4 * 2f, 3f + k % 4 * 2f, alpha(WHITE, .5f), 1.8f) }
+            Theme.MOND -> for (k in 0 until 26) { val a = .25f + .5f * abs(sin(t * .8f + k * 1.7f)); art.oval(c, -wrap + (k * 97.3f) % (W + 2 * wrap), (k * 53.9f + t * 3f) % h, 1.4f, 1.4f, alpha(WHITE, a)) }
+            Theme.HOELLE -> for (k in 0 until 26) { val y = h + 10f - (t * (90f + k % 5 * 26f) + k * 97f) % (h + 20f); val x = -wrap + (k * 61.7f) % (W + 2 * wrap) + sin(t * 3f + k) * 12f; art.oval(c, x, y, 2f + k % 2, 2f + k % 2, alpha(if (k % 3 == 0) YELLOW else 0xFFFF7A2E.toInt(), .8f)) }
+            Theme.SUESS -> for (k in 0 until 26) { val y = (t * (80f + k % 5 * 20f) + k * 97f) % (h + 20f) - 10f; val x = -wrap + (k * 61.7f) % (W + 2 * wrap); val a = t * 3f + k; art.seg(c, x, y, x + cos(a) * 7f, y + sin(a) * 7f, intArrayOf(RED, YELLOW, 0xFF5CB8A8.toInt(), 0xFFA86BD6.toInt(), WHITE)[k % 5], 3f) }
             Theme.DESERT -> for (k in 0 until 20) { val x = (t * (260f + k % 4 * 70f) + k * 91f) % (span) - 60f - wrap; val y = (k * 79f) % h + sin(t * 2f + k) * 10f; art.seg(c, x, y, x + 26f, y + 2f, alpha(0xFFFFE6B5.toInt(), .5f), 2f) }
             Theme.WARM -> for (k in 0 until 14) { val x = (t * (90f + k % 4 * 34f) + k * 71f) % (W + 2 * wrap + 40f) - 20f - wrap; val y = (k * 113f + t * 50f) % (h + 20f); c.save(); c.translate(x, y + sin(t * 3f + k) * 9f); c.rotate(t * 160f + k * 40f); art.oval(c, 0f, 0f, 6f, 2.6f, if (k % 3 == 0) 0xFFE0743A.toInt() else 0xFF6FA24A.toInt()); c.restore() }
         }
@@ -559,15 +572,20 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.rect(c, 358f, y + 14f, 364f, y + 36f, INK); art.rect(c, 370f, y + 14f, 376f, y + 36f, INK)
         hit(338f, y - 6f, 400f, y + 58f) { paused = true }
         // Bewaffnung mit Ladeanzeige
-        var iy2 = y2 + 112f
+        var iy2 = y2 + 112f; val step = if (Up.entries.count { it.absurd && s.lv[it.ordinal] > 0 } > 5) 38f else 43f
         for (u in Up.entries) if (u.absurd && s.lv[u.ordinal] > 0) {
             art.oval(c, 30f, iy2, 19f, 19f, INK); art.oval(c, 30f, iy2, 17f, 17f, 0xFFF4EFE2.toInt())
             c.save(); c.translate(30f, iy2); c.scale(.56f, .56f); art.icon(c, u, t); c.restore()
             art.line.color = YELLOW; art.line.strokeWidth = 3f; rf.set(12.5f, iy2 - 17.5f, 47.5f, iy2 + 17.5f)
             c.drawArc(rf, -90f, 360f * (1f - (s.cool[u.ordinal] / 5f).coerceIn(0f, 1f)), false, art.line)
             art.text(c, if (u == Up.KINDER) "${s.lv[u.ordinal]}  (${s.kids} an Bord)" else "${s.lv[u.ordinal]}", 52f, iy2 + 7f, 18f, WHITE, outline = 4f)
-            iy2 += 43f
+            iy2 += step
         }
+        s.event?.let { e -> if (e.length > 3f) {
+            art.round(c, 232f, y2 + 58f, 334f, y2 + 86f, 9f, INK); art.round(c, 234f, y2 + 60f, 234f + 98f * (s.eventLeft / max(e.length, s.eventLeft)).coerceIn(.12f, 1f), y2 + 84f, 7f, VIOLET)
+            art.text(c, e.title.trimEnd('!').lowercase().replaceFirstChar { it.uppercase() }, 283f, y2 + 78f, 17f, WHITE, art.sign, Paint.Align.CENTER, 90f, 4f)
+        } }
+        bossBar(c, s)
         // Ortsschild zum Einstieg
         val intro = min(1f, min(s.time * 4f, (3.6f - s.time) * 4f))
         if (intro > 0f) {
@@ -586,6 +604,19 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             art.text(c, "Daumen drauf und ziehen", 200f, py - 58f, 26f, WHITE, art.sign, Paint.Align.CENTER, outline = 6f)
             art.ovalLine(c, 200f, py, 46f, 46f, alpha(WHITE, .7f), 4f); art.oval(c, 200f + a * 34f, py, 21f, 21f, INK); art.oval(c, 200f + a * 34f, py, 18f, 18f, WHITE)
         }
+    }
+
+    private fun bossBar(c: Canvas, s: Sim) {
+        val b = s.boss ?: return; val who = s.level.boss ?: return
+        val y = h - bottom - 96f
+        art.round(c, 40f, y, 360f, y + 24f, 8f, INK)
+        val w = 315f * (b.hp / s.bossMax).coerceIn(0f, 1f); if (w > 5f) art.round(c, 42.5f, y + 2.5f, 42.5f + w, y + 21.5f, 6f, RED)
+        art.text(c, who.title, 200f, y - 6f, 22f, WHITE, art.sign, Paint.Align.CENTER, 320f, 5f)
+        // Pfeil, wenn er ausserhalb des Bildes schmollt
+        if (spot(b.x, 60f, b.y) && px in 10f..390f && py in top + 60f..h - 60f) return
+        val a = kotlin.math.atan2(b.y - s.y, b.x - s.x); val ax = 200f + cos(a) * 150f; val ay = h * .5f + sin(a) * min(230f, h * .3f)
+        c.save(); c.translate(ax, ay); c.rotate(Math.toDegrees(a.toDouble()).toFloat()); val k = 1f + .15f * sin(t * 10f); c.scale(k, k)
+        art.seg(c, -14f, 0f, 12f, 0f, INK, 13f); art.seg(c, 12f, 0f, 0f, -12f, INK, 13f); art.seg(c, 12f, 0f, 0f, 12f, INK, 13f); art.seg(c, -14f, 0f, 12f, 0f, RED, 7f); art.seg(c, 12f, 0f, 0f, -12f, RED, 7f); art.seg(c, 12f, 0f, 0f, 12f, RED, 7f); c.restore()
     }
 
     private fun offerBox(c: Canvas, s: Sim) {
@@ -608,7 +639,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             val old = p.up?.let { s.lv[it.ordinal] } ?: 0; val new = p.up != null && old == 0
             art.plate(c, 22f, y, 378f, y + 110f, if (p.up == null) YELLOW else WHITE, INK, 13f)
             c.save(); c.translate(76f, y + 55f); c.scale(1.75f, 1.75f)
-            when (p) { Perk.ZIEGEN -> { c.translate(0f, 13f); art.goat(c, 1f, 1f, t) } ; Perk.LUFT -> art.icon(c, Up.PUSTE, t); else -> art.icon(c, p.up!!, t) }
+            when (p) { Perk.ZIEGEN -> { c.translate(0f, 13f); art.goat(c, 1f, 1f, t) } ; Perk.LUFT -> art.icon(c, Up.PUSTE, t); Perk.BOHNEN -> art.icon(c, Up.TEMPO, t); else -> art.icon(c, p.up!!, t) }
             c.restore()
             art.text(c, p.title, 134f, y + 45f, 29f, INK, max = 230f)
             art.para(c, p.desc, 134f, y + 68f, 19f, 0xFF45424F.toInt(), 228f)

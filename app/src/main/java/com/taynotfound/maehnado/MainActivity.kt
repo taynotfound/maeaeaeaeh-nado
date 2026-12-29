@@ -180,11 +180,14 @@ class GameView(ctx: Context, private val game: Game) : FrameLayout(ctx), GLSurfa
 /** SoundPool fuer Effekte, MediaPlayer fuer Polka und Wind. */
 class Audio(ctx: Context, private val store: Store) : Speaker {
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-    private val pool = SoundPool.Builder().setMaxStreams(10).setAudioAttributes(attrs).build()
+    private val pool = SoundPool.Builder().setMaxStreams(16).setAudioAttributes(attrs).build()
     private val ids = IntArray(Sfx.entries.size)
     private val streams = IntArray(Sfx.entries.size)
     private val lastAt = LongArray(Sfx.entries.size)
-    private val music = loop(ctx, R.raw.music)
+    private val tracks = arrayOf(loop(ctx, R.raw.music), loop(ctx, R.raw.music2))
+    private var track = 0
+    private var pitch = 1f
+    private val music get() = tracks[track]
     private val wind = loop(ctx, R.raw.wind)
     private val vibrator = @Suppress("DEPRECATION") (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
     private var mood = 1
@@ -197,7 +200,12 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
             Sfx.SQUID to R.raw.squid, Sfx.KIDS to R.raw.kids, Sfx.FREEZE to R.raw.freeze, Sfx.SPLASH to R.raw.splash, Sfx.TIRE to R.raw.tire,
             Sfx.GUST to R.raw.gust, Sfx.CLICK to R.raw.click, Sfx.NOPE to R.raw.nope, Sfx.BUY to R.raw.buy,
             Sfx.THUNDER to R.raw.thunder, Sfx.STAGE to R.raw.stage, Sfx.PLING to R.raw.pling, Sfx.RAGE to R.raw.rage,
-            Sfx.SCREAM to R.raw.scream, Sfx.SCREAM2 to R.raw.scream2, Sfx.FLUSH to R.raw.flush, Sfx.NEWS to R.raw.news)
+            Sfx.SCREAM to R.raw.scream, Sfx.SCREAM2 to R.raw.scream2, Sfx.FLUSH to R.raw.flush, Sfx.NEWS to R.raw.news,
+            Sfx.MOO to R.raw.moo, Sfx.MOO2 to R.raw.moo2, Sfx.OMA to R.raw.oma, Sfx.BONK to R.raw.bonk, Sfx.TUBA to R.raw.tuba, Sfx.FART to R.raw.fart,
+            Sfx.FART2 to R.raw.fart2, Sfx.BURP to R.raw.burp, Sfx.BOING to R.raw.boing, Sfx.HONK to R.raw.honk, Sfx.ALARM to R.raw.alarm, Sfx.DISCO to R.raw.disco,
+            Sfx.KACHING to R.raw.kaching, Sfx.BOSS to R.raw.boss, Sfx.BOSS_HIT to R.raw.boss_hit, Sfx.BOSS_DEAD to R.raw.boss_dead, Sfx.DUCK to R.raw.duck, Sfx.NOOT to R.raw.noot,
+            Sfx.TROMBONE to R.raw.trombone, Sfx.SLIDE to R.raw.slide, Sfx.CROWD to R.raw.crowd, Sfx.DRUM to R.raw.drum, Sfx.HICCUP to R.raw.hiccup, Sfx.BLUBB to R.raw.blubb,
+            Sfx.SHEEP to R.raw.sheep, Sfx.BELL to R.raw.bell)
         for ((s, r) in res) ids[s.ordinal] = pool.load(ctx, r, 1)
     }
 
@@ -208,7 +216,7 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
         val now = SystemClock.uptimeMillis(); val n = s.ordinal
         if (now - lastAt[n] < 55) return
         lastAt[n] = now
-        val loud = s == Sfx.GOAT_LAUGH || s == Sfx.SPLAT || s == Sfx.FLY || s == Sfx.STAGE || s == Sfx.RAGE
+        val loud = s == Sfx.GOAT_LAUGH || s == Sfx.SPLAT || s == Sfx.FLY || s == Sfx.STAGE || s == Sfx.RAGE || s == Sfx.BOSS || s == Sfx.BOSS_DEAD || s == Sfx.DISCO
         val fixed = loud || rate != 1f || s == Sfx.CLICK || s == Sfx.BUY || s == Sfx.STAGE || s == Sfx.RAGE
         val speed = if (fixed) rate else .9f + (now % 21) / 100f
         streams[n] = pool.play(ids[n], vol, vol, if (loud) 5 else 1, 0, speed.coerceIn(.5f, 2f))
@@ -221,6 +229,7 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
     }
 
     @Synchronized override fun mood(m: Int) { mood = m; refresh() }
+    @Synchronized override fun world(pitch: Float, track: Int) { this.pitch = pitch; if (track != this.track) { set(music, false, 0f); this.track = track }; refresh() }
     override fun applySettings() { if (!store.sound) pool.autoPause(); synchronized(this) { refresh() } }
     @Synchronized fun resume() { active = true; pool.autoResume(); refresh() }
     @Synchronized fun pause() { active = false; pool.autoPause(); refresh() }
@@ -229,7 +238,7 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
         val on = active && store.sound
         set(music, on && mood > 0, when (mood) { 3 -> .6f; 2 -> .34f; else -> .5f })
         // Im Maehlstrom dreht die Polka durch
-        if (on && mood > 0) music?.runCatching { playbackParams = playbackParams.setSpeed(if (mood == 3) 1.3f else 1f) }
+        if (on && mood > 0) music?.runCatching { playbackParams = playbackParams.setSpeed(if (mood == 3) 1.3f else 1f).setPitch(pitch) }
         set(wind, on && mood >= 2, if (mood == 3) .7f else .4f)
     }
 
@@ -239,5 +248,5 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
         if (on && !p.isPlaying) p.start() else if (!on && p.isPlaying) p.pause()
     }
 
-    @Synchronized fun release() { active = false; pool.release(); music?.release(); wind?.release() }
+    @Synchronized fun release() { active = false; pool.release(); tracks.forEach { it?.release() }; wind?.release() }
 }

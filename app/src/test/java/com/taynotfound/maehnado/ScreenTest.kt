@@ -17,6 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.math.hypot
+import kotlin.math.min
 
 /** Bedient das echte Spiel per Fingertipp und legt Bilder unter build/shots ab. */
 @RunWith(RobolectricTestRunner::class)
@@ -39,6 +40,7 @@ class ScreenTest {
         override fun buzz(ms: Long) {}
         override fun stop(s: Sfx) {}
         override fun mood(m: Int) {}
+        override fun world(pitch: Float, track: Int) {}
         override fun applySettings() {}
     }
 
@@ -160,6 +162,24 @@ class ScreenTest {
     @Test fun arsenalKairo() = arsenal(20, "kairo")
     @Test fun arsenalAlpen() = arsenal(5, "alpen")
     @Test fun arsenalSuedpol() = arsenal(41, "suedpol")
+
+    @Test fun arsenalAtlantis() = arsenal(43, "atlantis")
+    @Test fun arsenalMond() = arsenal(49, "mond")
+    @Test fun arsenalHoelle() = arsenal(56, "hoelle")
+    @Test fun arsenalSchlaraffenland() = arsenal(62, "schlaraffenland")
+
+    private fun boss(vararg which: Int) {
+        for (n in which) {
+            for (u in Up.entries) mem.lv[u.ordinal] = min(8, 1 + n)
+            game.play(n * 6 + 5); var f = 0
+            while (game.sim!!.boss == null && f++ < 80 && game.sim!!.phase == Phase.RUN) { game.sim!!.puste = game.sim!!.maxPuste; drive(2f) { game.sim!!.boss != null } }
+            val b = game.sim!!.boss; assertTrue("${Boss.entries[n]} kommt nicht", b != null)
+            game.up(); repeat(110) { game.sim!!.let { s -> s.offer?.let { o -> s.choose(o[0]) }; s.puste = s.maxPuste; b!!.hp = game.sim!!.bossMax }; frame() }; shot("60_boss_%02d".format(n)); assertTrue(Sfx.BOSS in log.heard)
+        }
+    }
+    @Test fun endgegnerA() = boss(0, 1, 2, 3)
+    @Test fun endgegnerB() = boss(4, 5, 6, 7)
+    @Test fun endgegnerC() = boss(8, 9, 10)
 
     @Test fun breitesTablet() {
         val b = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888)

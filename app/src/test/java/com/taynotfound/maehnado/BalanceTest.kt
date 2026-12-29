@@ -27,7 +27,8 @@ abstract class BotTest {
                 Wish.PEOPLE, Wish.SITTERS -> sim.actors.filter { it.who == (if (sim.wish == Wish.PEOPLE) Who.PERSON else Who.SITTER) }.map { it.x to it.y }
                 Wish.RAGE -> null
             }?.minByOrNull { hypot(it.first - sim.x, it.second - sim.y) }?.takeIf { hypot(it.first - sim.x, it.second - sim.y) < 420f }
-            val dx = (hunt?.first ?: g.x) - sim.x; val dy = (hunt?.second ?: g.y) - sim.y; val d = hypot(dx, dy)
+            val b = sim.boss
+            val dx = (b?.x ?: hunt?.first ?: g.x) - sim.x; val dy = (b?.y ?: hunt?.second ?: g.y) - sim.y; val d = hypot(dx, dy)
             val dream = (frame / 30) % 10 < lazy * 10
             if (d > 12f && !dream) { sim.jx = dx / d; sim.jy = dy / d } else { sim.jx = 0f; sim.jy = 0.0001f }
             sim.update(1 / 60f)
@@ -43,7 +44,7 @@ abstract class BotTest {
         var tries = 0
         var n = 0
         var clock = 0f
-        while (n < World.levels.size && tries < 110) {
+        while (n < World.levels.size && tries < 170) {
             val s = play(Sim(World.levels[n], lv, Mute, n * 977 + 13 + tries), lazy)
             tries++
             clock += s.time
@@ -115,8 +116,8 @@ class SimTest : BotTest() {
             assertTrue("${l.city.name}: ${s.wish} $there fuer ${s.wishGoal}", there >= s.wishGoal * 1.3f)
             if (s.wishNow >= s.wishGoal) met++
         }
-        println("== Wuensche erfuellt: $met von 42, gewonnen $won")
-        assertTrue("$met", met >= 25); assertTrue("$won", won >= 30)
+        println("== Wuensche erfuellt: $met von 66, gewonnen $won")
+        assertTrue("$met", met >= 45); assertTrue("$won", won >= 55)
     }
 
     @Test fun derMannAufDemKloLiestWeiter() {
@@ -127,9 +128,9 @@ class SimTest : BotTest() {
 
     @Test fun jederAnlassHatEineSchlagzeile() { for (n in News.entries) for (k in 0..9) assertTrue(Jokes.line(n, k).isNotBlank()) }
 
-    @Test fun weltHat42Orte() {
-        assertEquals(42, World.levels.size)
+    @Test fun weltHat66Orte() {
+        assertEquals(66, World.levels.size); assertEquals(World.continents.size, Boss.entries.size)
         assertTrue(World.continents.all { c -> c.regions.sumOf { it.cities.size } == World.PER_CONTINENT })
-        assertEquals(42, World.levels.map { it.city.name }.toSet().size)
+        assertEquals(66, World.levels.map { it.city.name }.toSet().size)
     }
 }
