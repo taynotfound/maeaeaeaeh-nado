@@ -8,7 +8,7 @@ import kotlin.math.hypot
 /** Ein mittelmaessig begabter Bot, der auch ganze Kampagnen durchspielt. */
 abstract class BotTest {
     protected object Mute : Fx {
-        override fun sound(s: Sfx, vol: Float) {}
+        override fun sound(s: Sfx, vol: Float, rate: Float) {}
         override fun buzz(ms: Long) {}
     }
 
@@ -17,6 +17,7 @@ abstract class BotTest {
         var goal: Thing? = null
         var frame = 0
         while (sim.phase == Phase.RUN && sim.time < 400f) {
+            sim.offer?.let { sim.choose(it[frame % 3]) }
             if (goal == null || !goal.alive) goal = sim.things.filter { it.alive && it.kind != Kind.BENCH }
                 .minByOrNull { (it.dist(sim.x, sim.y) + 60f) / it.kind.value.coerceAtMost(20) }
             val g = goal!!
@@ -42,7 +43,7 @@ abstract class BotTest {
             clock += s.time
             val won = s.phase == Phase.WON
             coins += if (won) s.scrap else s.scrap / 2
-            println("lazy=$lazy L$n ${World.levels[n].city.name} ${s.phase} t=${s.time.toInt()}s puste=${s.puste.toInt()}/${s.maxPuste.toInt()} prog=${(s.progress * 100).toInt()}/${(s.target * 100).toInt()} scrap=${s.scrap} lv=${lv.joinToString("")}")
+            println("lazy=$lazy L$n k=${s.bestCombo} m=${s.frenzies} ${World.levels[n].city.name} ${s.phase} t=${s.time.toInt()}s puste=${s.puste.toInt()}/${s.maxPuste.toInt()} prog=${(s.progress * 100).toInt()}/${(s.target * 100).toInt()} scrap=${s.scrap} lv=${lv.joinToString("")}")
             if (won) n++ else losses++
             while (true) {
                 val u = Up.entries.filter { lv[it.ordinal] < Up.MAX }.minByOrNull { it.cost(lv[it.ordinal]) } ?: break
@@ -77,7 +78,7 @@ class SimTest : BotTest() {
         val lv = IntArray(Up.entries.size).also { it[Up.KINDER.ordinal] = 3 }
         var goats = 0; var shocked = 0
         val fx = object : Fx {
-            override fun sound(s: Sfx, vol: Float) { if (s == Sfx.GOAT_SHORT || s == Sfx.GOAT_SHORT2) goats++ }
+            override fun sound(s: Sfx, vol: Float, rate: Float) { if (s == Sfx.GOAT_SHORT || s == Sfx.GOAT_SHORT2) goats++ }
             override fun buzz(ms: Long) {}
         }
         repeat(4) { shocked += play(Sim(World.levels[it], lv, fx), .1f).peopleShocked }

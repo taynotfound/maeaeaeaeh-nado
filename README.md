@@ -5,6 +5,9 @@ Ein Tornado verwüstet die Welt, Ort für Ort. Natives Android-Spiel in Kotlin, 
 ## Spielprinzip
 
 - Daumen aufs Display, ziehen, Häuser zerlegen. Die **Puste** sinkt ständig, Abriss füllt sie wieder auf.
+- Der Sturm wächst in jedem Ort von F1 bis F4. Bei jeder Stufe suchst du dir eines von drei Extras aus, das nur für diesen Ort gilt.
+- Schneller Abriss gibt eine **Kette**. Genug Abriss löst den **Mählstrom** aus: sechs Sekunden Blitze, doppelte Kraft und keine Puste-Sorgen.
+- Pro Ort gibt es drei Ziegentaler: gewonnen, Kette geschafft, halbe Puste übrig.
 - Ziel-Verwüstung erreicht: Eine Ziege lacht dich an. Puste leer: Ein abgerissener Tentakel klatscht auf den Bildschirm, und eine Fliege interessiert sich dafür.
 - Ab dem zweiten Ort bläst der Wetterdienst mit kalter Luft zurück.
 - Die Welt besteht aus 7 Kontinenten, 14 Regionen und 42 Orten. Länder gibt es absichtlich nicht.

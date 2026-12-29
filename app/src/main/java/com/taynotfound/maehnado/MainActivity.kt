@@ -69,6 +69,8 @@ class Prefs(ctx: Context) : Store {
     override var vibration: Boolean get() = p.getBoolean("vibration", true); set(v) = p.edit().putBoolean("vibration", v).apply()
     override fun level(u: Up) = p.getInt("up_${u.name}", 0)
     override fun setLevel(u: Up, l: Int) = p.edit().putInt("up_${u.name}", l).apply()
+    override fun medals(level: Int) = p.getInt("taler_$level", 0)
+    override fun setMedals(level: Int, bits: Int) = p.edit().putInt("taler_$level", bits).apply()
 }
 
 class GameView(ctx: Context, private val game: Game) : SurfaceView(ctx), SurfaceHolder.Callback {
@@ -156,20 +158,22 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
             Sfx.GOAT_LAUGH to R.raw.goat_laugh, Sfx.GOAT_SHORT to R.raw.goat_short, Sfx.GOAT_SHORT2 to R.raw.goat_short2, Sfx.SPLAT to R.raw.splat,
             Sfx.FLY to R.raw.fly, Sfx.BRAIN to R.raw.brain, Sfx.CRUNCH to R.raw.crunch, Sfx.SMALL to R.raw.small, Sfx.CHOMP to R.raw.chomp,
             Sfx.SQUID to R.raw.squid, Sfx.KIDS to R.raw.kids, Sfx.FREEZE to R.raw.freeze, Sfx.SPLASH to R.raw.splash, Sfx.TIRE to R.raw.tire,
-            Sfx.GUST to R.raw.gust, Sfx.CLICK to R.raw.click, Sfx.NOPE to R.raw.nope, Sfx.BUY to R.raw.buy)
+            Sfx.GUST to R.raw.gust, Sfx.CLICK to R.raw.click, Sfx.NOPE to R.raw.nope, Sfx.BUY to R.raw.buy,
+            Sfx.THUNDER to R.raw.thunder, Sfx.STAGE to R.raw.stage, Sfx.PLING to R.raw.pling, Sfx.RAGE to R.raw.rage)
         for ((s, r) in res) ids[s.ordinal] = pool.load(ctx, r, 1)
     }
 
     private fun loop(ctx: Context, id: Int): MediaPlayer? = MediaPlayer.create(ctx, id, attrs, 0)?.apply { isLooping = true }
 
-    override fun sound(s: Sfx, vol: Float) {
+    override fun sound(s: Sfx, vol: Float, rate: Float) {
         if (!store.sound || !active) return
         val now = SystemClock.uptimeMillis(); val n = s.ordinal
         if (now - lastAt[n] < 55) return
         lastAt[n] = now
-        val loud = s == Sfx.GOAT_LAUGH || s == Sfx.SPLAT || s == Sfx.FLY
-        val rate = if (loud || s == Sfx.CLICK || s == Sfx.BUY) 1f else .9f + (now % 21) / 100f
-        streams[n] = pool.play(ids[n], vol, vol, if (loud) 5 else 1, 0, rate)
+        val loud = s == Sfx.GOAT_LAUGH || s == Sfx.SPLAT || s == Sfx.FLY || s == Sfx.STAGE || s == Sfx.RAGE
+        val fixed = loud || rate != 1f || s == Sfx.CLICK || s == Sfx.BUY || s == Sfx.STAGE || s == Sfx.RAGE
+        val speed = if (fixed) rate else .9f + (now % 21) / 100f
+        streams[n] = pool.play(ids[n], vol, vol, if (loud) 5 else 1, 0, speed.coerceIn(.5f, 2f))
     }
 
     override fun stop(s: Sfx) { pool.stop(streams[s.ordinal]) }
@@ -185,8 +189,10 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
 
     private fun refresh() {
         val on = active && store.sound
-        set(music, on && mood > 0, if (mood == 2) .32f else .5f)
-        set(wind, on && mood == 2, .4f)
+        set(music, on && mood > 0, when (mood) { 3 -> .6f; 2 -> .34f; else -> .5f })
+        // Im Maehlstrom dreht die Polka durch
+        if (on && mood > 0) music?.runCatching { playbackParams = playbackParams.setSpeed(if (mood == 3) 1.3f else 1f) }
+        set(wind, on && mood >= 2, if (mood == 3) .7f else .4f)
     }
 
     private fun set(p: MediaPlayer?, on: Boolean, vol: Float) {

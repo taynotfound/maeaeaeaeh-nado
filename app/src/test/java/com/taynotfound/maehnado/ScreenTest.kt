@@ -23,11 +23,14 @@ class ScreenTest {
         val lv = IntArray(Up.entries.size)
         override fun level(u: Up) = lv[u.ordinal]
         override fun setLevel(u: Up, l: Int) { lv[u.ordinal] = l }
+        val med = HashMap<Int, Int>()
+        override fun medals(level: Int) = med[level] ?: 0
+        override fun setMedals(level: Int, bits: Int) { med[level] = bits }
     }
 
     private class Log : Speaker {
         val heard = ArrayList<Sfx>()
-        override fun sound(s: Sfx, vol: Float) { heard += s }
+        override fun sound(s: Sfx, vol: Float, rate: Float) { heard += s }
         override fun buzz(ms: Long) {}
         override fun stop(s: Sfx) {}
         override fun mood(m: Int) {}
@@ -54,11 +57,12 @@ class ScreenTest {
     private val vh = h / (w / 400f)
 
     /** Steuert wie ein Mensch ueber den Knueppel zum naechsten Haus. */
-    private fun drive(seconds: Float, until: () -> Boolean = { false }) {
+    private fun drive(seconds: Float, stopAtOffer: Boolean = false, until: () -> Boolean = { false }) {
         var f = 0
         game.down(360f, 1200f)
         while (f++ < seconds * 60 && game.sim!!.phase == Phase.RUN && !until()) {
             val s = game.sim!!
+            if (s.offer != null) { if (stopAtOffer) return; s.choose(s.offer!![0]) }
             s.things.filter { it.alive && it.kind != Kind.BENCH }.minByOrNull { it.dist(s.x, s.y) }?.let {
                 val d = hypot(it.x - s.x, it.y - s.y).coerceAtLeast(1f)
                 game.down(360f, 1200f); game.move(360f + (it.x - s.x) / d * 100f, 1200f + (it.y - s.y) / d * 100f)
@@ -71,7 +75,7 @@ class ScreenTest {
         frame(40); shot("01_titel")
         tap(200f, vh - 60f); assertEquals(Screen.MAP, game.screen)
         shot("02_karte_neu")
-        mem.unlocked = 11; mem.coins = 1234
+        mem.unlocked = 11; mem.coins = 1234; for (k in 0..10) mem.med[k] = intArrayOf(7, 1, 3, 5)[k % 4]
         tap(360f, 140f); frame(60); shot("03_karte_mitte")
         tap(200f, vh - 45f); assertEquals(Screen.SHOP, game.screen)
         mem.lv[0] = 3; mem.lv[2] = 8
@@ -92,9 +96,30 @@ class ScreenTest {
         while (game.sim!!.phase == Phase.RUN) { game.sim!!.puste = 90f; drive(5f) }
         assertEquals(Phase.WON, game.sim!!.phase); game.cancel()
         assertEquals(1, mem.unlocked); assertTrue(mem.coins > 0)
-        frame(50); shot("13_sieg_a"); assertTrue(Sfx.GOAT_LAUGH in log.heard); assertTrue(Sfx.SPLAT !in log.heard)
-        frame(90); shot("14_sieg_b")
+        assertEquals(1, mem.medals(0) and 1); frame(95); shot("13_sieg_a"); assertTrue(Sfx.GOAT_LAUGH in log.heard); assertTrue(Sfx.SPLAT !in log.heard)
+        frame(100); shot("14_sieg_b")
         tap(100f, vh - 65f); assertEquals(1, game.sim!!.level.index)
+    }
+
+    @Test fun stufenaufstiegBietetAuswahl() {
+        game.play(0); frame()
+        drive(60f, stopAtOffer = true)
+        val s = game.sim!!
+        assertEquals(3, s.offer!!.toSet().size); assertEquals(2, s.stage)
+        frame(6); shot("15_auswahl_a"); tap(200f, 400f); assertTrue("zu frueh getippt", s.offer != null)
+        frame(40); shot("16_auswahl_b")
+        val before = s.puste; frame(120); assertEquals("Spiel steht waehrend der Wahl", before, s.puste, 0f)
+        tap(200f, maxOf(40 / 1.8f + 96f, vh * .17f) + 66f + 124f + 50f)
+        assertTrue(s.offer == null)
+        drive(120f) { s.frenzy in 4.6f..5.4f }; assertTrue("kein Maehlstrom", s.frenzy > 0f); shot("17_maehlstrom")
+    }
+
+    @Test fun ziegenregen() {
+        var n = 0
+        do { game.play(0); drive(60f, stopAtOffer = true) } while (n++ < 60 && game.sim!!.offer?.contains(Perk.ZIEGEN) != true)
+        val goats = game.sim!!.actors.count { it.who == Who.GOAT }
+        game.sim!!.choose(Perk.ZIEGEN); frame(48); shot("18_ziegenregen"); repeat(120) { game.sim!!.puste = 90f; game.sim!!.offer?.let { o -> game.sim!!.choose(o[0]) }; frame() }
+        assertTrue(game.sim!!.actors.count { it.who == Who.GOAT } >= goats + 12)
     }
 
     @Test fun niederlageMitTentakelUndFliege() {

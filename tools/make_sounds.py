@@ -156,6 +156,24 @@ def effects():
     save("wind", norm(w[:-k], .7), "64k")
 
 
+def drama():
+    # Donner: Riss, dann langes Grollen
+    d = t(2.2)
+    thunder = noise(2.2, 900, 8000) * np.exp(-d * 26) + 1.3 * noise(2.2, 35, 260) * np.exp(-d * 2.1) * (.6 + .4 * np.sin(2 * np.pi * 5.3 * d + 2 * np.sin(9 * d)))
+    save("thunder", norm(fade(np.tanh(1.8 * thunder), .002, .4)))
+    # Stufenaufstieg: Sog nach oben, dann Blech-Akkord
+    brass = lambda f, l: np.tanh(1.4 * sum(np.sin(2 * np.pi * f * k * t(l)) / k for k in range(1, 9))) * np.exp(-t(l) * 3.2)
+    rise = (noise(.32, 500, 5000) + sweep(.32, 180, 900)) * np.linspace(0, 1, int(.32 * SR)) ** 2
+    save("stage", norm(fade(mix(1.35, (0, rise, .6), *[(.3 + .09 * k, fade(brass(f, .95 - .09 * k), .008, .1), .45) for k, f in enumerate([220, 277.2, 329.6, 440])]), .01, .1)))
+    pl = lambda f: (np.sin(2 * np.pi * f * t(.22)) + .3 * np.sin(2 * np.pi * f * 3 * t(.22))) * np.exp(-t(.22) * 20)
+    save("pling", norm(fade(pl(880), .002, .03), .6))
+    # Maehlstrom: Riesenziege im Donner
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(HERE / "ziegenherde_pd.ogg"), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    herd = np.frombuffer(raw, "<f4").astype(float)
+    g = norm(fade(band(herd[int(4.32 * SR):int(4.98 * SR)], 260, 9000)))
+    save("rage", norm(np.tanh(1.7 * mix(2.4, (0, thunder, .6), (.05, pitch(g, .52), 1), (.07, pitch(g, .78), .6)))))
+
+
 def music():
     """Moll-Polka fuer Tuba, Quetschkommode und Topfdeckel. 16 Takte, Schleife."""
     beat = 60 / 138
@@ -205,3 +223,4 @@ if __name__ == "__main__":
     goats()
     effects()
     music()
+    drama()

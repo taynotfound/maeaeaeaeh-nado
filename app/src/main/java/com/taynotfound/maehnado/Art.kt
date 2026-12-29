@@ -2,9 +2,12 @@ package com.taynotfound.maehnado
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import kotlin.math.PI
 import kotlin.math.cos
@@ -92,47 +95,138 @@ class Art(val sign: Typeface, val loud: Typeface) {
         roundLine(c, l + 4f, t + 4f, r - 4f, b - 4f, rad - 3f, edge, 2f)
     }
 
+    // ------------------------------------------------------------------ Licht und Wetter
+
+    private val shaders = HashMap<String, Shader>()
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Senkrechter Verlauf ueber drei Farben. */
+    fun gradient(c: Canvas, l: Float, r: Float, b: Float, top: Int, mid: Int, low: Int) {
+        glow.shader = shaders.getOrPut("g$b,$top,$mid,$low") { LinearGradient(0f, 0f, 0f, b, intArrayOf(top, mid, low), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP) }
+        glow.alpha = 255
+        c.drawRect(l, 0f, r, b, glow)
+    }
+
+    /** Weicher Rand: innen durchsichtig, aussen col. */
+    fun vignette(c: Canvas, l: Float, t: Float, r: Float, b: Float, col: Int, strength: Float) = radial(c, (l + r) / 2, (t + b) / 2, (r - l) / 2, (b - t) / 2, "v$col", alpha(col, 0f), col, .45f, 1.38f, strength)
+
+    /** Weicher Lichtfleck: innen col, aussen durchsichtig. */
+    fun glow(c: Canvas, x: Float, y: Float, rx: Float, ry: Float, col: Int, strength: Float) = radial(c, x, y, rx, ry, "o$col", col, alpha(col, 0f), 0f, 1f, strength)
+
+    private fun radial(c: Canvas, x: Float, y: Float, rx: Float, ry: Float, key: String, a: Int, b: Int, from: Float, size: Float, strength: Float) {
+        glow.shader = shaders.getOrPut(key) { RadialGradient(0f, 0f, size, intArrayOf(a, b), floatArrayOf(from, 1f), Shader.TileMode.CLAMP) }
+        glow.alpha = (strength.coerceIn(0f, 1f) * 255).toInt()
+        c.save(); c.translate(x, y); c.scale(rx, ry); c.drawRect(-1f, -1f, 1f, 1f, glow); c.restore()
+    }
+
+    fun bolt(c: Canvas, x: Float, y0: Float, y1: Float, seed: Int, a: Float) {
+        path.rewind(); path.moveTo(x + (seed % 7 - 3) * 14f, y0)
+        for (k in 1..7) path.lineTo(x + (if (k == 7) 0f else ((seed * (k * 31 + 7)) % 61 - 30f)), y0 + (y1 - y0) * k / 7f)
+        for ((w, col) in arrayOf(17f to alpha(0xFFB48CFF.toInt(), a * .4f), 8f to alpha(0xFFFFF0A8.toInt(), a * .9f), 3.4f to alpha(WHITE, a))) { line.color = col; line.strokeWidth = w; c.drawPath(path, line) }
+    }
+
+    /** Schlagschatten: Parallelogramm nach rechts hinten. */
+    fun shadow(c: Canvas, x: Float, y: Float, w: Float, d: Float, h: Float) {
+        val o = h * .42f; val u = h * .16f
+        path.rewind(); path.moveTo(x - w / 2, y + d / 2); path.lineTo(x + w / 2, y + d / 2); path.lineTo(x + w / 2 + o, y + d / 2 - u)
+        path.lineTo(x + w / 2 + o, y - d / 2 - u); path.lineTo(x + w / 2, y - d / 2); path.close()
+        fill.color = alpha(0xFF1B2740.toInt(), .3f); c.drawPath(path, fill)
+    }
+
     // ------------------------------------------------------------------ Tornado
 
     /** x/y ist der Fusspunkt, r der Radius am Boden der Wirkung. inside zeichnet kreisendes Zeug zwischen hinten und vorn. */
     fun tornado(c: Canvas, x: Float, y: Float, r: Float, t: Float, lean: Float, lookX: Float, lookY: Float, mood: Int, orbit: Array<Orbiter>?) {
-        val n = 13
+        val n = 17
+        val edge = min(2f, r * .05f)
         val hgt = r * 3.3f
+        val wild = mood == 1
+        if (wild) glow(c, x - lean * r * .35f, y - hgt * .55f, r * 3f, hgt * .85f, 0xFFB45CFF.toInt(), .55f + .15f * sin(t * 20f))
+        // Staubkranz, hintere Haelfte
+        skirt(c, x, y, r, t, false)
         orbit?.let { orbiters(c, it, x, y, r, t, lean, hgt, false) }
+        val dark = if (wild) 0xFF3B2360.toInt() else 0xFF31474F.toInt(); val bright = if (wild) 0xFFB07BE0.toInt() else 0xFFA3C0BA.toInt()
         for (k in 0..n) {
             val u = k / n.toFloat()
-            val rx = r * (.26f + 1.12f * u.pow(1.35f))
+            val pulse = 1f + .05f * sin(t * 11f - k * .9f)
+            val rx = r * (.24f + 1.16f * u.pow(1.35f)) * pulse
             val ry = rx * .36f
-            val cx = x + sin(t * 4.2f + k * .55f) * r * .11f * (.3f + u) - lean * u * r * .7f
+            val cx = x + sin(t * 4.2f + k * .42f) * r * .12f * (.3f + u) - lean * u * r * .8f
             val cy = y - hgt * u
-            oval(c, cx, cy, rx + 1.6f, ry + 1.6f, INK)
-            oval(c, cx, cy, rx, ry, mix(0xFF48636B.toInt(), 0xFF9FB9B5.toInt(), (k % 3) * .22f + u * .35f))
-            line.color = alpha(WHITE, .55f); line.strokeWidth = r * .045f
-            rf.set(cx - rx * .8f, cy - ry * .72f, cx + rx * .8f, cy + ry * .72f)
-            c.drawArc(rf, (t * 420f + k * 67f) % 360f, 70f, false, line)
+            val base = mix(dark, bright, (k % 3) * .16f + u * .45f)
+            oval(c, cx, cy, rx + edge, ry + edge, INK)
+            oval(c, cx, cy, rx, ry, mix(base, INK, .28f))
+            oval(c, cx - rx * .1f, cy - ry * .04f, rx * .88f, ry * .92f, base)
+            oval(c, cx - rx * .34f, cy, rx * .5f, ry * .68f, mix(base, WHITE, .17f))
+            line.color = alpha(WHITE, .6f); line.strokeWidth = r * .045f
+            rf.set(cx - rx * .86f, cy - ry * .78f, cx + rx * .86f, cy + ry * .78f)
+            c.drawArc(rf, (t * 520f + k * 67f) % 360f, 60f, false, line)
+            line.color = alpha(INK, .35f); c.drawArc(rf, (t * 430f + k * 101f + 160f) % 360f, 44f, false, line)
+            if (k == n) {
+                // Schlund oben und Wolkenkragen
+                oval(c, cx, cy - ry * .06f, rx * .76f, ry * .66f, INK); oval(c, cx, cy + ry * .1f, rx * .66f, ry * .46f, mix(dark, INK, .45f))
+                line.color = alpha(WHITE, .45f); rf.set(cx - rx * .55f, cy - ry * .4f, cx + rx * .55f, cy + ry * .4f); c.drawArc(rf, (t * 700f) % 360f, 110f, false, line)
+            }
         }
+        skirt(c, x, y, r, t, true)
         // Gesicht
         val fx = x + sin(t * 4.2f + n * .4f) * r * .08f - lean * .52f * r
         val fy = y - hgt * .72f
         val e = r * .27f
+        val white = if (wild) 0xFFFFE45C.toInt() else WHITE
         for (side in intArrayOf(-1, 1)) {
             val ex = fx + side * e * 1.05f
             val er = if (side < 0) e else e * .84f
-            oval(c, ex, fy, er + 2f, er + 2f, INK); oval(c, ex, fy, er, er, WHITE)
+            oval(c, ex, fy, er + 2f, er + 2f, INK); oval(c, ex, fy, er, er, white)
             if (mood == 2) {
                 seg(c, ex - er * .5f, fy - er * .5f, ex + er * .5f, fy + er * .5f, INK, r * .06f); seg(c, ex + er * .5f, fy - er * .5f, ex - er * .5f, fy + er * .5f, INK, r * .06f)
-            } else oval(c, ex + lookX * er * .4f, fy + lookY * er * .4f, er * .4f, er * .4f, INK)
+            } else oval(c, ex + lookX * er * .4f, fy + lookY * er * .4f, er * (if (wild) .24f else .42f), er * (if (wild) .24f else .42f), INK)
+            if (mood == 0) oval(c, ex + lookX * er * .4f - er * .14f, fy + lookY * er * .4f - er * .16f, er * .13f, er * .13f, WHITE)
         }
         if (mood != 2) {
             seg(c, fx - e * 2f, fy - e * 1.5f, fx - e * .4f, fy - e * .95f, INK, r * .1f); seg(c, fx + e * 2f, fy - e * 1.35f, fx + e * .4f, fy - e * .9f, INK, r * .1f)
         }
-        rf.set(fx - e * .9f, fy + e * .75f, fx + e * .9f, fy + e * 1.95f)
+        val gape = if (wild) 1.5f else 1f
+        rf.set(fx - e * .9f * gape, fy + e * .75f, fx + e * .9f * gape, fy + e * (.75f + 1.2f * gape))
         fill.color = INK
         if (mood == 2) c.drawArc(rf, 180f, 180f, true, fill) else {
             c.drawArc(rf, 0f, 180f, true, fill)
-            rect(c, fx - e * .5f, fy + e * 1.33f, fx - e * .1f, fy + e * 1.56f, WHITE)
+            val my = fy + e * (.75f + .6f * gape)
+            rect(c, fx - e * .5f, my, fx - e * .1f, my + e * .23f, WHITE); if (wild) { rect(c, fx + e * .1f, my, fx + e * .45f, my + e * .2f, WHITE); oval(c, fx, my + e * .62f, e * .5f, e * .2f, PINK) }
         }
         orbit?.let { orbiters(c, it, x, y, r, t, lean, hgt, true) }
+    }
+
+    private fun skirt(c: Canvas, x: Float, y: Float, r: Float, t: Float, front: Boolean) {
+        for (k in 0 until 14) {
+            val a = t * 5.2f + k * .449f
+            if ((sin(a) > 0f) != front) continue
+            val p = (t * 1.6f + k * .37f) % 1f
+            val d = r * (.55f + .75f * p)
+            val q = r * (.12f + .2f * p)
+            oval(c, x + cos(a) * d, y + sin(a) * d * .42f - p * r * .2f, q * 1.2f, q, alpha(if (k % 3 == 0) 0xFFCDBFA6.toInt() else 0xFFEDE3CF.toInt(), .72f * (1f - p)))
+        }
+    }
+
+    /** Kleinkram, der in einer Spirale Richtung Trichter fliegt. */
+    fun sucked(c: Canvas, g: Sucked, tx: Float, ty: Float, r: Float, t: Float) {
+        val u = g.age; val e = u * u
+        val a = u * 5.5f + g.x
+        val x = g.x + (tx - g.x) * e + cos(a) * r * .8f * sin(u * PI.toFloat())
+        val y = g.y + (ty - r * 2.4f - g.y) * e + sin(a) * r * .3f * sin(u * PI.toFloat())
+        c.save(); c.translate(x, y); c.rotate(u * 620f); val k = 1.25f - u * .5f; c.scale(k, k)
+        junk(c, g.type, g.color, t); c.restore()
+    }
+
+    private fun junk(c: Canvas, type: Junk, col: Int, t: Float) {
+        when (type) {
+            Junk.PLANK -> { rect(c, -9f, -2.5f, 9f, 2.5f, INK); rect(c, -8f, -1.5f, 8f, 1.5f, col) }
+            Junk.ROOF -> poly(c, col, 1.5f, -13f, 5f, 0f, -8f, 13f, 5f)
+            Junk.CAR -> carSide(c, col)
+            Junk.TREE -> { rect(c, -2f, 0f, 2f, 12f, BROWN); oval(c, 0f, -4f, 9f, 9f, INK); oval(c, 0f, -4f, 7.8f, 7.8f, col) }
+            Junk.PERSON -> { c.translate(0f, 10f); body(c, col, 1f, t * 14f, true, false) }
+            Junk.KID -> { c.translate(0f, 8f); kidBody(c, col, t * 14f) }
+        }
     }
 
     private fun orbiters(c: Canvas, all: Array<Orbiter>, x: Float, y: Float, r: Float, t: Float, lean: Float, hgt: Float, front: Boolean) {
@@ -146,14 +240,7 @@ class Art(val sign: Typeface, val loud: Typeface) {
             c.rotate(o.spin)
             val k = min(1f, o.life)
             c.scale(k, k)
-            when (o.type) {
-                Junk.PLANK -> { rect(c, -9f, -2.5f, 9f, 2.5f, INK); rect(c, -8f, -1.5f, 8f, 1.5f, o.color) }
-                Junk.ROOF -> poly(c, o.color, 1.5f, -13f, 5f, 0f, -8f, 13f, 5f)
-                Junk.CAR -> carSide(c, o.color)
-                Junk.TREE -> { rect(c, -2f, 0f, 2f, 12f, BROWN); oval(c, 0f, -4f, 9f, 9f, INK); oval(c, 0f, -4f, 7.8f, 7.8f, o.color) }
-                Junk.PERSON -> { c.translate(0f, 10f); body(c, o.color, 1f, t * 14f, true, false) }
-                Junk.KID -> { c.translate(0f, 8f); kidBody(c, o.color, t * 14f) }
-            }
+            junk(c, o.type, o.color, t)
             c.restore()
         }
     }
@@ -166,11 +253,21 @@ class Art(val sign: Typeface, val loud: Typeface) {
 
     // ------------------------------------------------------------------ Stadt
 
-    fun thing(c: Canvas, th: Thing, theme: Theme, t: Float, carCol: Int) {
+    fun thing(c: Canvas, th: Thing, theme: Theme, t: Float, carCol: Int, wx: Float, wy: Float) {
         val dx = if (th.hurt > 0f) sin(t * 90f) * 2.2f else 0f
         c.save()
         c.translate(th.x + dx, th.y)
         val l = -th.w / 2; val r = th.w / 2; val f = th.d / 2; val h = th.h
+        val dir = if (wx > th.x) 1f else -1f
+        if (!th.alive) {
+            // In sich zusammensacken: hinter der Bodenkante verschwinden
+            c.clipRect(l - 60f, -h - 260f, r + 60f, f + 2f)
+            c.translate(0f, (h + th.d) * th.fall * th.fall); c.rotate(dir * th.fall * 11f)
+        } else if (th.kind == Kind.TREE || th.hurt > 0f && th.kind >= Kind.HOUSE) {
+            // Gummiwelt: alles biegt sich zum Trichter hin
+            val pull = if (th.kind == Kind.TREE) (1f - kotlin.math.hypot(wx - th.x, wy - th.y) / 250f).coerceIn(0f, 1f) * .75f else .1f + .05f * sin(t * 40f)
+            if (pull > 0f) { c.translate(0f, f); c.skew(-dir * pull, 0f); c.translate(0f, -f) }
+        }
         val wall = theme.walls[th.variant % theme.walls.size]; val roof = theme.roofs[th.variant % 3]
         when (th.kind) {
             Kind.BENCH -> { rect(c, l, -7f, r, -4f, BROWN); rect(c, l, -2f, r, 1f, BROWN); rect(c, l + 2, 1f, l + 4, 5f, INK); rect(c, r - 4, 1f, r - 2, 5f, INK) }
@@ -178,7 +275,8 @@ class Art(val sign: Typeface, val loud: Typeface) {
             Kind.CAR -> car(c, th.w, th.d, carCol)
             Kind.HOUSE -> {
                 box(c, l, f, r, h, wall)
-                rect(c, -6f, f - 17f, 5f, f, BROWN)
+                rect(c, l, f - 4f, r, f, mix(wall, INK, .35f))
+                rect(c, -8f, f - 18.5f, 7f, f, INK); rect(c, -6.5f, f - 17f, 5.5f, f, theme.roofs[(th.variant / 3) % 3]); oval(c, 3f, f - 8f, 1.2f, 1.2f, YELLOW)
                 window(c, l + 7f, f - h + 9f, 11f, 10f); window(c, r - 18f, f - h + 9f, 11f, 10f)
                 if (theme == Theme.DESERT || theme == Theme.ICE) {
                     rect(c, l - 2f, -f - h, r + 2f, f - h, INK); rect(c, l, -f - h + 2, r, f - h - 1.5f, if (theme == Theme.ICE) roof else mix(wall, WHITE, .3f))
@@ -186,12 +284,20 @@ class Art(val sign: Typeface, val loud: Typeface) {
                     // Satteldach: hintere und vordere Flaeche
                     poly(c, mix(roof, INK, .25f), 2f, l - 4, -f - h + 4, r + 4, -f - h + 4, r + 4, -h - 9, l - 4, -h - 9)
                     poly(c, roof, 2f, l - 4, -h - 9, r + 4, -h - 9, r + 5, f - h + 5, l - 5, f - h + 5)
+                    for (k in 1..2) { val ry = -h - 9 + (f + 14) * k / 3f; seg(c, l - 2f, ry, r + 2f, ry, alpha(INK, .28f), 1.6f) }
+                    seg(c, l - 1f, -h - 6.5f, r + 1f, -h - 6.5f, alpha(WHITE, .4f), 2f)
+                    rect(c, l, f - h + 6f, r, f - h + 9f, alpha(INK, .2f))
                     rect(c, r - 18f, -h - 20f, r - 10f, -h - 5f, INK); rect(c, r - 16.5f, -h - 18.5f, r - 11.5f, -h - 6f, wall)
                 }
             }
             Kind.BLOCK -> {
                 box(c, l, f, r, h, wall)
                 grid(c, l, f, th.w, h, 5, max(2, (h / 22).toInt()), th.variant)
+                // Ladenzeile mit Markise
+                rect(c, l, f - 19f, r, f, mix(wall, INK, .3f))
+                rect(c, l + 6f, f - 14f, l + 40f, f - 2f, 0xFFFFE28A.toInt()); rect(c, r - 40f, f - 14f, r - 6f, f - 2f, 0xFFBFE6F5.toInt()); rect(c, -5f, f - 15f, 5f, f, INK)
+                for (k in 0 until 8) rect(c, l + k * th.w / 8, f - 22f, l + (k + 1) * th.w / 8, f - 14f, if (k % 2 == 0) WHITE else roof)
+                rect(c, l, f - 14f, r, f - 12.6f, INK)
                 flatRoof(c, l, r, f, h, roof)
                 rect(c, l + 14f, -f - h + 14f, l + 32f, -f - h + 28f, INK); rect(c, l + 15.5f, -f - h + 15.5f, l + 30.5f, -f - h + 24f, 0xFFBFC6C8.toInt())
             }
@@ -215,7 +321,7 @@ class Art(val sign: Typeface, val loud: Typeface) {
     private fun max(a: Int, b: Int) = if (a > b) a else b
     private fun box(c: Canvas, l: Float, f: Float, r: Float, h: Float, wall: Int) {
         rect(c, l - 1.8f, f - h, r + 1.8f, f + 1.8f, INK); rect(c, l, f - h, r, f, wall)
-        rect(c, l, f - h, r, f - h + 7f, alpha(INK, .16f)); rect(c, r - 7f, f - h, r, f, alpha(INK, .12f))
+        rect(c, l, f - h, r, f - h + 7f, alpha(INK, .2f)); rect(c, l + (r - l) * .72f, f - h, r, f, alpha(0xFF1B2740.toInt(), .17f)); rect(c, l, f - h, l + 3.5f, f, alpha(WHITE, .35f))
     }
     private fun flatRoof(c: Canvas, l: Float, r: Float, f: Float, h: Float, col: Int) {
         rect(c, l - 3f, -f - h - 1f, r + 3f, f - h + 2f, INK); rect(c, l - 1f, -f - h + 1f, r + 1f, f - h, col)
@@ -463,6 +569,14 @@ class Art(val sign: Typeface, val loud: Typeface) {
         path.lineTo(x0 + w + 3f, 2f); path.close()
         fill.color = 0xFF8E1F3C.toInt(); c.drawPath(path, fill); line.color = INK; line.strokeWidth = 4f; c.drawPath(path, line)
         oval(c, x0, 0f, w * .8f, w * .34f, 0xFF8E1F3C.toInt()); oval(c, x0, -1f, w * .3f, w * .16f, 0xFFF3E6D0.toInt())
+    }
+
+    /** Ziegentaler: Auszeichnung. on = geprägt, sonst leere Fassung. */
+    fun medal(c: Canvas, x: Float, y: Float, rad: Float, on: Boolean) {
+        oval(c, x, y, rad + 1.5f, rad + 1.5f, INK)
+        if (!on) { oval(c, x, y, rad - 1f, rad - 1f, 0xFF8E9893.toInt()); return }
+        oval(c, x, y, rad, rad, 0xFFFFB000.toInt()); oval(c, x, y, rad * .82f, rad * .82f, 0xFFFFDE59.toInt())
+        c.save(); c.translate(x, y + rad * .02f); val k = rad / 165f; c.scale(k, k); goatHead(c, .3f); c.restore()
     }
 
     fun fly(c: Canvas, x: Float, y: Float, rot: Float, sitting: Boolean, t: Float) {

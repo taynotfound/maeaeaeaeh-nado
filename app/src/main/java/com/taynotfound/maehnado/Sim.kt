@@ -10,11 +10,11 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-enum class Sfx { GOAT_LAUGH, GOAT_SHORT, GOAT_SHORT2, SPLAT, FLY, BRAIN, CRUNCH, SMALL, CHOMP, SQUID, KIDS, FREEZE, SPLASH, TIRE, GUST, CLICK, NOPE, BUY }
+enum class Sfx { GOAT_LAUGH, GOAT_SHORT, GOAT_SHORT2, SPLAT, FLY, BRAIN, CRUNCH, SMALL, CHOMP, SQUID, KIDS, FREEZE, SPLASH, TIRE, GUST, CLICK, NOPE, BUY, THUNDER, STAGE, PLING, RAGE }
 
 /** Alles, was die Simulation nach aussen meldet. */
 interface Fx {
-    fun sound(s: Sfx, vol: Float = 1f)
+    fun sound(s: Sfx, vol: Float = 1f, rate: Float = 1f)
     fun buzz(ms: Long)
 }
 
@@ -32,6 +32,8 @@ class Thing(val kind: Kind, x: Float, y: Float, val w: Float, val d: Float, val 
     val maxHp = kind.hp * hpMul
     var hp = maxHp
     var hurt = 0f
+    /** Laeuft nach dem Ende von 0 bis 1, solange das Haus in sich zusammensackt. */
+    var fall = 0f
     val alive get() = hp > 0f
     override val sortY get() = y + d / 2
     fun dist(px: Float, py: Float) = hypot(max(0f, abs(px - x) - w / 2), max(0f, abs(py - y) - d / 2))
@@ -51,7 +53,7 @@ class Actor(val who: Who, x: Float, y: Float, val variant: Int) : Ent(x, y) {
     var face = 1f
 }
 
-enum class Shot { TIRE, SHARK, SQUID, DIXI, KID, GUST }
+enum class Shot { TIRE, SHARK, SQUID, DIXI, KID, GUST, GOAT }
 
 class Projectile(val type: Shot, x: Float, y: Float) : Ent(x, y) {
     var z = 0f
@@ -85,11 +87,29 @@ class Orbiter { var type = Junk.PLANK; var ang = 0f; var h = 0f; var life = 0f; 
 class Mark(val x: Float, val y: Float, val w: Float, val d: Float, val color: Int, val puddle: Boolean)
 class Ring(val x: Float, val y: Float, val r: Float) { var age = 0f }
 
+/** Kleinkram und Leute auf dem Weg in den Trichter. Nur Optik. */
+class Sucked(val x: Float, val y: Float, val type: Junk, val color: Int) { var age = 0f }
+
+class Bolt(val x: Float, val y: Float, val seed: Int) { var age = 0f }
+
+/** Was man beim Stufenaufstieg waehlen darf. up == null sind Einmal-Effekte. */
+enum class Perk(val title: String, val desc: String, val up: Up?) {
+    KINDER("Klassenfahrt", "Ansaugen, ausspucken, Schockstarre", Up.KINDER),
+    REIFEN("Reifenwechsel", "Mehr Gummi, mehr Gehirne", Up.REIFEN),
+    HAIE("Fütterungszeit", "Haie mit Appetit auf Altbau", Up.HAIE),
+    TINTE("Acht auf einen Streich", "Tintenfische teilen aus", Up.TINTE),
+    DIXI("Festivalsaison", "Blaue Bomben, alle besetzt", Up.DIXI),
+    GROESSE("Nachschlag", "Breiter und viel stärker", Up.GROESSE),
+    TEMPO("Rücken frei", "Schneller am nächsten Haus", Up.TEMPO),
+    LUFT("Tief durchatmen", "Puste sofort wieder voll", null),
+    ZIEGEN("Ziegenregen", "Zwölf Ziegen. Von oben. Jetzt.", null)
+}
+
 enum class Phase { RUN, WON, LOST }
 
 class Block(val x: Float, val y: Float, val park: Boolean)
 
-class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = level.index * 977 + 13) {
+class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = level.index * 977 + 13) {
     companion object {
         const val BLOCK = 270f
         const val STREET = 62f
@@ -98,9 +118,14 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
         const val WHITE = 0xFFFFFFFF.toInt()
         const val YELLOW = 0xFFFFC91F.toInt()
         const val MAX_PEOPLE = 80
+        const val CHAIN_TIME = 1.8f
+        const val DRAIN = 1.5f
+        val STAGES = floatArrayOf(0f, .2f, .47f, .74f)
     }
 
     private val rnd = Random(seed)
+    /** Kopie: Perks gelten nur fuer diesen Ort. */
+    val lv = bought.copyOf()
     private val i = level.index
     private fun up(u: Up) = lv[u.ordinal]
     /** Schwierigkeit: steigt gegen Ende kaum noch, weil dann alle Upgrades ausgereizt sind. */
@@ -108,8 +133,8 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
 
     val cells = min(7, 4 + i / 9)
     val size = cells * CELL + STREET
-    private val hpMul = 1f + .24f * min(hard, 12f) + .09f * max(0f, hard - 12f)
-    private val airQuality = .85f / (1f + .024f * hard)
+    private val hpMul = 1f + .34f * min(hard, 12f) + .085f * max(0f, hard - 12f)
+    private val airQuality = .72f / (1f + .013f * hard)
 
     val things = ArrayList<Thing>()
     val actors = ArrayList<Actor>()
@@ -132,6 +157,25 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
     var kids = 0
     val cool = FloatArray(Up.entries.size) { 1.5f + it * .6f }
 
+    // Stufe F1 bis F4, dazwischen darf man sich etwas aussuchen
+    var stage = 1; private set
+    var offer: List<Perk>? = null; private set
+    // Kette und Maehlstrom
+    var combo = 0; private set
+    var comboLeft = 0f; private set
+    var bestCombo = 0; private set
+    var rage = 0f; private set
+    var frenzy = 0f; private set
+    var frenzies = 0; private set
+    /** Zeitlupe in echten Sekunden, wird von aussen heruntergezaehlt. */
+    var slow = 0f
+    var flash = 0f
+    var kick = 0f
+    /** Laenge der Kette fuer den zweiten Ziegentaler. */
+    val chainGoal = 20 + i * 2
+    val sucked = ArrayList<Sucked>()
+    val bolts = ArrayList<Bolt>()
+
     var phase = Phase.RUN; private set
     var time = 0f
     var started = false
@@ -151,8 +195,8 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
         r = radius()
     }
 
-    private fun radius() = (33f + 3.6f * up(Up.GROESSE)) * (1f + .5f * min(1f, progress / target))
-    fun speed() = 165f + 13f * up(Up.TEMPO)
+    private fun radius() = (33f + 3.6f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 1.22f else 1f)
+    fun speed() = (165f + 13f * up(Up.TEMPO)) * (if (frenzy > 0f) 1.3f else 1f)
 
     // ---------------------------------------------------------------- Stadtplanung
 
@@ -230,7 +274,7 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
         time += dt
         shake = max(0f, shake - dt * 14f)
         updateVisuals(dt)
-        if (phase != Phase.RUN) return
+        if (phase != Phase.RUN || offer != null) return
         if (jx != 0f || jy != 0f) started = true
 
         val sp = speed()
@@ -240,27 +284,80 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
         r += (radius() - r) * min(1f, dt * 2f)
 
         if (started) {
-            puste -= (3.7f + .11f * hard) * dt
+            if (frenzy > 0f) {
+                frenzy -= dt
+                if (rnd.nextFloat() < dt * 2.2f) nearestThing(r * .6f, 330f, rnd.nextInt(3))?.let { strike(it) }
+            } else puste -= (if (i == 0) 1.05f else DRAIN) * (3.7f + .08f * hard) * dt
+            if (combo > 0) { comboLeft -= dt; if (comboLeft <= 0f) combo = 0 }
             grind(dt)
             weapons(dt)
         }
         updateActors(dt)
         updateShots(dt)
 
+        if (progress < target && stage < 4 && progress / target >= STAGES[stage]) stageUp()
         if (progress >= target) end(Phase.WON) else if (puste <= 0f) { puste = 0f; end(Phase.LOST) }
+    }
+
+    private fun stageUp() {
+        stage++
+        kick = 1f; flash = .7f; shake = max(shake, 7f)
+        fx.sound(Sfx.STAGE); fx.buzz(70)
+        val pool = Perk.entries.filter { it.up == null || lv[it.up.ordinal] < Up.MAX + 4 }.shuffled(rnd)
+        // Erst etwas Neues und Absurdes, dann der Rest
+        val fresh = pool.filter { it.up != null && it.up.absurd }.minByOrNull { lv[it.up!!.ordinal] }
+        offer = (listOfNotNull(fresh) + pool.filter { it != fresh }).take(3).shuffled(rnd)
+    }
+
+    fun choose(p: Perk) {
+        if (offer?.contains(p) != true) return
+        offer = null
+        when {
+            p.up != null -> { lv[p.up.ordinal] += 2; cool[p.up.ordinal] = .3f; if (p == Perk.KINDER) kids = max(kids, 4) }
+            p == Perk.LUFT -> puste = maxPuste
+            else -> repeat(12) {
+                val a = it * .5236f; val d = 90f + rnd(0f, 190f)
+                lob(Shot.GOAT, x + cos(a) * d, y + sin(a) * d, .7f + it * .09f)
+            }
+        }
+        kick = .6f
+    }
+
+    private fun strike(th: Thing) {
+        bolts += Bolt(th.x, th.y, rnd.nextInt(1000))
+        flash = max(flash, .45f)
+        damage(th, 60f * (1f + .34f * up(Up.GROESSE)))
+        fx.sound(Sfx.THUNDER, .6f)
+    }
+
+    /** Jeder Abriss verlaengert die Kette und fuellt den Maehlstrom. */
+    private fun chain(th: Thing) {
+        combo++
+        comboLeft = CHAIN_TIME
+        bestCombo = max(bestCombo, combo)
+        fx.sound(Sfx.PLING, .35f, min(2f, .8f + combo * .035f))
+        if (combo % 10 == 0) { scrap += combo / 2; say("${combo}ER-KETTE!", x, y - r * 3.9f, YELLOW, true) }
+        if (frenzy > 0f || phase != Phase.RUN) return
+        rage += th.kind.value / (total * target * .4f)
+        if (rage >= 1f) {
+            rage = 0f; frenzy = 6f; frenzies++
+            flash = 1f; kick = 1f; shake = max(shake, 9f)
+            say("MÄHLSTROM!", x, y - r * 4.2f, 0xFFD9A8FF.toInt(), true)
+            fx.sound(Sfx.RAGE); fx.buzz(160)
+        }
     }
 
     private fun end(p: Phase) {
         phase = p
         jx = 0f; jy = 0f
-        if (p == Phase.WON) scrap += 25 + i * 6
+        if (p == Phase.WON) { scrap += 25 + i * 6; slow = .7f; flash = 1f; kick = 1f; shake = max(shake, 12f); fx.sound(Sfx.THUNDER) }
     }
 
     /** Spaetere Orte haben mehr, aber muffigere Luft. */
     private fun breathe(v: Float) { puste = min(maxPuste, puste + v * airQuality) }
 
     private fun grind(dt: Float) {
-        val dps = 46f * (1f + .34f * up(Up.GROESSE)) * (1f + .5f * min(1f, progress / target)) * dt
+        val dps = 46f * (1f + .34f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 2.2f else 1f) * dt
         for (n in things.indices) {
             val th = things[n]
             if (th.alive && abs(th.x - x) < 200f && abs(th.y - y) < 200f && th.dist(x, y) < r) damage(th, dps)
@@ -279,7 +376,7 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
 
     private fun collapse(th: Thing) {
         val near = hypot(th.x - x, th.y - y) < 420f
-        if (th.kind != Kind.BENCH) broken += th.kind.value
+        if (th.kind != Kind.BENCH) { broken += th.kind.value; chain(th) }
         scrap += th.kind.value
         breathe(when (th.kind) {
             Kind.BENCH -> .2f; Kind.TREE -> .5f; Kind.CAR -> 1.4f; Kind.HOUSE -> 3.4f
@@ -287,10 +384,10 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
         })
         val big = th.kind >= Kind.HOUSE
         when (th.kind) {
-            Kind.TREE -> orbiter(Junk.TREE, 0xFF5E8C3A.toInt())
-            Kind.CAR -> orbiter(Junk.CAR, carColor(th.variant))
-            Kind.BENCH -> orbiter(Junk.PLANK, 0xFF8A5A3A.toInt())
-            else -> { orbiter(Junk.ROOF, level.region.theme.roofs[th.variant % 3]); orbiter(Junk.PLANK, wall(th)) }
+            Kind.TREE -> suck(th.x, th.y, Junk.TREE, 0xFF5E8C3A.toInt())
+            Kind.CAR -> suck(th.x, th.y, Junk.CAR, carColor(th.variant))
+            Kind.BENCH -> suck(th.x, th.y, Junk.PLANK, 0xFF8A5A3A.toInt())
+            else -> { suck(th.x, th.y - th.h, Junk.ROOF, level.region.theme.roofs[th.variant % 3]); suck(th.x, th.y, Junk.PLANK, wall(th)); suck(th.x + th.w * .3f, th.y - th.h * .5f, Junk.PLANK, wall(th)) }
         }
         val n = when (th.kind) { Kind.LANDMARK -> 40; Kind.TOWER -> 20; Kind.BLOCK -> 14; Kind.HOUSE -> 9; else -> 4 }
         repeat(n) {
@@ -307,7 +404,7 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
             fx.sound(if (big) Sfx.CRUNCH else Sfx.SMALL, if (big) .8f else .45f)
             if (th.kind >= Kind.BLOCK) { shake = max(shake, if (th.kind == Kind.LANDMARK) 12f else 4f); fx.buzz(if (th.kind == Kind.LANDMARK) 120 else 25) }
         }
-        if (th.kind == Kind.LANDMARK) say("WAHRZEICHEN WEG!", th.x, th.y - 60f, YELLOW, true)
+        if (th.kind == Kind.LANDMARK) { say("WAHRZEICHEN WEG!", th.x, th.y - 60f, YELLOW, true); slow = .45f; kick = 1f; flash = .8f }
     }
 
     fun carColor(v: Int) = CARS[v % CARS.size]
@@ -320,7 +417,7 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
         val n = u.ordinal
         cool[n] -= dt
         if (cool[n] > 0f) return false
-        cool[n] = every
+        cool[n] = max(.9f, every)
         return true
     }
 
@@ -459,7 +556,7 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
                         a.gone = true
                         scrap += if (still) 2 else 1
                         breathe(.6f)
-                        orbiter(Junk.PERSON, shirt(a.variant))
+                        suck(a.x, a.y, Junk.PERSON, shirt(a.variant))
                         continue
                     }
                     a.panic = started && d < r + 150f
@@ -472,7 +569,7 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
                     if (started && d < r * .8f && up(Up.KINDER) > 0) {
                         a.gone = true
                         kids++
-                        orbiter(Junk.KID, shirt(a.variant))
+                        suck(a.x, a.y, Junk.KID, shirt(a.variant))
                         continue
                     }
                     if (d < 260f && (up(Up.KINDER) > 0 || d > r + 14f)) { a.vx = -dx / d * 66f; a.vy = -dy / d * 66f }
@@ -552,7 +649,7 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
                         fx.buzz(30)
                     }
                 }
-                Shot.KID, Shot.DIXI, Shot.SQUID -> if (!s.landed) {
+                Shot.KID, Shot.DIXI, Shot.SQUID, Shot.GOAT -> if (!s.landed) {
                     val u = min(1f, s.age / s.flight)
                     s.x = s.sx + (s.tx - s.sx) * u; s.y = s.sy + (s.ty - s.sy) * u
                     s.z = (1 - u) * r * 2 + 4f * 95f * u * (1 - u)
@@ -578,6 +675,14 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
                 shock(s.x, s.y)
                 spawn(Who.KID, s.x, s.y)
                 say("NOCHMAL!", s.x, s.y - 26f, YELLOW, false)
+            }
+            Shot.GOAT -> {
+                blast(s.x, s.y, 62f, 45f * hpMul)
+                spawn(Who.GOAT, s.x, s.y).laugh = 2.6f
+                breathe(3f)
+                repeat(5) { bit(Bit.DUST, s.x, s.y, 4f, 0xFFE9DEC9.toInt(), rnd(12f, 22f)) }
+                say("MÄH!", s.x, s.y - 34f, WHITE, false)
+                fx.sound(Sfx.GOAT_SHORT, .8f, rnd(.85f, 1.3f)); shake = max(shake, 5f)
             }
             Shot.DIXI -> {
                 val l = up(Up.DIXI)
@@ -625,8 +730,15 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
     // ---------------------------------------------------------------- Deko
 
     fun say(t: String, px: Float, py: Float, c: Int, big: Boolean) {
+        // Zwei Ausrufe gleichzeitig: der neue rueckt nach oben
+        val busy = big && texts.any { it.big && it.life > .5f }
         val f = texts[ti++ % texts.size]
-        f.text = t; f.x = px; f.y = py; f.life = 1.3f; f.color = c; f.big = big
+        f.text = t; f.x = px; f.y = if (busy) py - 46f else py; f.life = 1.3f; f.color = c; f.big = big
+    }
+
+    private fun suck(px: Float, py: Float, t: Junk, c: Int) {
+        if (hypot(px - x, py - y) < 260f && sucked.size < 40) sucked += Sucked(px, py, t, c)
+        orbiter(t, c)
     }
 
     private fun orbiter(t: Junk, c: Int) {
@@ -650,7 +762,13 @@ class Sim(val level: Level, val lv: IntArray, private val fx: Fx, seed: Int = le
         }
         for (f in texts) if (f.life > 0f) { f.life -= dt; f.y -= 26f * dt }
         for (o in orbit) if (o.life > 0f) { o.life -= dt; o.ang += dt * (7f - 3f * o.h); o.spin += dt * 300f }
-        for (th in things) if (th.hurt > 0f) th.hurt -= dt
+        for (th in things) { if (th.hurt > 0f) th.hurt -= dt; if (!th.alive && th.fall < 1f) th.fall += dt * if (th.kind == Kind.LANDMARK) .9f else 2.4f }
+        for (g in sucked) g.age += dt * 1.7f
+        sucked.removeAll { it.age >= 1f }
+        for (g in bolts) g.age += dt
+        bolts.removeAll { it.age > .28f }
+        flash = max(0f, flash - dt * 2.6f)
+        kick = max(0f, kick - dt * 2.4f)
         for (g in rings) g.age += dt
         rings.removeAll { it.age > .7f }
     }
