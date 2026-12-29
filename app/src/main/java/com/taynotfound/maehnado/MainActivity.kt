@@ -2,23 +2,31 @@ package com.taynotfound.maehnado
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Canvas
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
+import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.MotionEvent
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
-import java.util.concurrent.ConcurrentLinkedQueue
+import com.taynotfound.maehnado.gl.AndroidGl
+import com.taynotfound.maehnado.gl.Scene
+import java.util.concurrent.locks.ReentrantLock
+import javax.microedition.khronos.egl.EGL10
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLDisplay
+import javax.microedition.khronos.opengles.GL10
+import kotlin.concurrent.withLock
 import kotlin.math.min
 
 class MainActivity : Activity() {
@@ -36,7 +44,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
     }
 
-    private fun back() = view.post { game -> if (!game.back()) runOnUiThread { finish() } }
+    private fun back() { if (!view.back()) finish() }
 
     @Deprecated("Nur noch fuer Android 12 und aelter")
     @Suppress("OVERRIDE_DEPRECATION", "GestureBackNavigation")
@@ -56,8 +64,8 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
 
-    override fun onResume() { super.onResume(); audio.resume() }
-    override fun onPause() { view.post { it.suspendPlay() }; audio.pause(); super.onPause() }
+    override fun onResume() { super.onResume(); view.resume(); audio.resume() }
+    override fun onPause() { view.pause(); audio.pause(); super.onPause() }
     override fun onDestroy() { audio.release(); super.onDestroy() }
 }
 
@@ -73,67 +81,96 @@ class Prefs(ctx: Context) : Store {
     override fun setMedals(level: Int, bits: Int) = p.edit().putInt("taler_$level", bits).apply()
 }
 
-class GameView(ctx: Context, private val game: Game) : SurfaceView(ctx), SurfaceHolder.Callback {
-    private val inbox = ConcurrentLinkedQueue<(Game) -> Unit>()
-    @Volatile private var running = false
-    @Volatile private var w = 0
-    @Volatile private var h = 0
-    @Volatile private var insetTop = 0
-    @Volatile private var insetBottom = 0
-    private var thread: Thread? = null
+/** 3D-Buehne unten, gezeichnete Bedienung als durchsichtige Ebene darueber. */
+class GameView(ctx: Context, private val game: Game) : FrameLayout(ctx), GLSurfaceView.Renderer {
+    /** Fair, sonst laesst der Render-Thread auf langsamen Geraeten die Bedienung verhungern. */
+    private val lock = ReentrantLock(true)
+    private var insetTop = 0
+    private var insetBottom = 0
+    private var scene: Scene? = null
+    private var glW = 1; private var glH = 1
+    private var last = 0L
+    private var slow = 0f; private var frames = 0
+    @Volatile private var width3d = 1080
+    @Volatile var fps = 0f; private set
 
-    init {
-        holder.addCallback(this)
-        contentDescription = "Mähnado, Spielfläche"
+    private val stage = GLSurfaceView(ctx).apply {
+        setEGLContextClientVersion(3)
+        setEGLConfigChooser(::pickConfig)
+        preserveEGLContextOnPause = true
+        setRenderer(this@GameView)
     }
 
-    fun post(f: (Game) -> Unit) { inbox += f }
+    private val overlay = object : View(ctx) {
+        init { contentDescription = "Mähnado, Spielfläche" }
+        override fun onDraw(c: Canvas) {
+            lock.withLock { game.layout(width, height, insetTop, insetBottom); game.draw(c) }
+            postInvalidateOnAnimation()
+        }
+    }
+
+    init { addView(stage); addView(overlay) }
+
+    /** Kantenglaettung, wenn das Geraet sie kann. */
+    private fun pickConfig(egl: EGL10, d: EGLDisplay): EGLConfig {
+        val n = IntArray(1); val out = arrayOfNulls<EGLConfig>(1)
+        for (samples in intArrayOf(4, 2, 0)) for (depth in intArrayOf(24, 16)) {
+            val want = intArrayOf(EGL10.EGL_RENDERABLE_TYPE, 0x40, EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_DEPTH_SIZE, depth,
+                EGL10.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0, EGL10.EGL_SAMPLES, samples, EGL10.EGL_NONE)
+            if (egl.eglChooseConfig(d, want, out, 1, n) && n[0] > 0) return out[0]!!
+        }
+        error("Kein OpenGL ES 3")
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); resolution() }
+    private fun resolution() { if (width > 0) { val w = min(width, width3d); stage.holder.setFixedSize(w, (height.toLong() * w / width).toInt()) } }
+
+    fun pause() { lock.withLock { game.suspendPlay() }; stage.onPause() }
+    fun resume() { last = 0L; stage.onResume() }
+    fun back(): Boolean = lock.withLock { game.back() }
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) { scene = Scene(AndroidGl()) }
+    override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) { glW = w; glH = h }
+
+    override fun onDrawFrame(gl: GL10?) {
+        val s = scene ?: return
+        val now = SystemClock.elapsedRealtimeNanos()
+        val real = if (last == 0L) .016f else (now - last) / 1e9f
+        last = now
+        lock.withLock {
+            game.update(min(.05f, real))          // lange Haenger nicht nachholen
+            game.shoot()?.let { s.collect(it, glW / glH.toFloat()) }
+            game.cam = s.cam
+        }
+        s.render(glW, glH)
+        tune(real)
+    }
+
+    /** Schwache Geraete bekommen weniger Pixel statt weniger Bilder. */
+    private fun tune(dt: Float) {
+        slow += dt
+        if (++frames < 90) return
+        fps = frames / slow; frames = 0; slow = 0f
+        if (fps < 42f && width3d > 480) { width3d = (min(width3d, width) * .8f).toInt(); post(::resolution) }
+    }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         if (Build.VERSION.SDK_INT >= 28) insets.displayCutout.let { insetTop = it?.safeInsetTop ?: 0; insetBottom = it?.safeInsetBottom ?: 0 }
         return super.onApplyWindowInsets(insets)
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        running = true
-        thread = Thread(::loop, "Wirbel").also { it.start() }
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) { w = width; h = height }
-
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        running = false
-        thread?.join()
-        thread = null
-    }
-
-    private fun loop() {
-        var last = SystemClock.elapsedRealtimeNanos()
-        while (running) {
-            while (true) (inbox.poll() ?: break)(game)
-            val now = SystemClock.elapsedRealtimeNanos()
-            // Lange Haenger nicht nachholen
-            game.update(min(.05f, (now - last) / 1e9f))
-            last = now
-            if (w == 0) { Thread.sleep(8); continue }
-            val c = (if (holder.surface.isValid) holder.lockHardwareCanvas() else null) ?: run { Thread.sleep(8); null } ?: continue
-            try {
-                game.layout(w, h, insetTop, insetBottom)
-                game.draw(c)
-            } finally {
-                holder.unlockCanvasAndPost(c)
-            }
-        }
-    }
+    override fun onInterceptTouchEvent(e: MotionEvent) = true
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        val x = e.x; val y = e.y
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> post { it.down(x, y) }
-            MotionEvent.ACTION_MOVE -> post { it.move(x, y) }
-            MotionEvent.ACTION_UP -> { performClick(); post { it.up() } }
-            MotionEvent.ACTION_CANCEL -> post { it.cancel() }
+        lock.withLock {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> game.down(e.x, e.y)
+                MotionEvent.ACTION_MOVE -> game.move(e.x, e.y)
+                MotionEvent.ACTION_UP -> game.up()
+                MotionEvent.ACTION_CANCEL -> game.cancel()
+            }
         }
+        if (e.actionMasked == MotionEvent.ACTION_UP) performClick()
         return true
     }
 
@@ -159,7 +196,8 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
             Sfx.FLY to R.raw.fly, Sfx.BRAIN to R.raw.brain, Sfx.CRUNCH to R.raw.crunch, Sfx.SMALL to R.raw.small, Sfx.CHOMP to R.raw.chomp,
             Sfx.SQUID to R.raw.squid, Sfx.KIDS to R.raw.kids, Sfx.FREEZE to R.raw.freeze, Sfx.SPLASH to R.raw.splash, Sfx.TIRE to R.raw.tire,
             Sfx.GUST to R.raw.gust, Sfx.CLICK to R.raw.click, Sfx.NOPE to R.raw.nope, Sfx.BUY to R.raw.buy,
-            Sfx.THUNDER to R.raw.thunder, Sfx.STAGE to R.raw.stage, Sfx.PLING to R.raw.pling, Sfx.RAGE to R.raw.rage)
+            Sfx.THUNDER to R.raw.thunder, Sfx.STAGE to R.raw.stage, Sfx.PLING to R.raw.pling, Sfx.RAGE to R.raw.rage,
+            Sfx.SCREAM to R.raw.scream, Sfx.SCREAM2 to R.raw.scream2, Sfx.FLUSH to R.raw.flush, Sfx.NEWS to R.raw.news)
         for ((s, r) in res) ids[s.ordinal] = pool.load(ctx, r, 1)
     }
 

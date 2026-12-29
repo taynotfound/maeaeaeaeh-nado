@@ -174,6 +174,27 @@ def drama():
     save("rage", norm(np.tanh(1.7 * mix(2.4, (0, thunder, .6), (.05, pitch(g, .52), 1), (.07, pitch(g, .78), .6)))))
 
 
+def comedy():
+    def voice(d, f0, forms, vib=9, rough=.02):
+        """Saegezahn durch Formanten: klingt wie eine Zeichentrickstimme."""
+        x = t(d)
+        f = np.interp(x, np.linspace(0, d, len(f0)), f0) * (1 + .035 * np.sin(2 * np.pi * vib * x)) * (1 + rough * band(rng.standard_normal(len(x)), 5, 60) * 6)
+        ph = np.cumsum(f) / SR
+        src = 2 * (ph % 1) - 1 + .08 * rng.standard_normal(len(x))
+        spec = np.fft.rfft(src); q = np.fft.rfftfreq(len(x), 1 / SR)
+        g = sum(a / (1 + ((q - c) / w) ** 2) for c, w, a in forms)
+        return norm(fade(np.fft.irfft(spec * g, len(x)), .015, .08))
+    AH = [(780, 90, 1), (1250, 110, .7), (2700, 180, .35), (3500, 250, .15)]
+    IH = [(620, 80, .8), (1900, 130, 1), (2900, 200, .5)]
+    save("scream", voice(.75, [420, 640, 610, 560, 380], AH, 8), "80k")
+    save("scream2", voice(.95, [520, 760, 900, 880, 700, 340], IH, 12), "80k")
+    d = t(1.7)
+    gurgle = noise(1.7, 180, 1400) * (.55 + .45 * np.sin(2 * np.pi * (7 + 9 * d) * d)) * np.interp(d, [0, .12, 1.0, 1.7], [0, 1, .7, 0])
+    save("flush", norm(mix(1.7, (0, noise(.05, 1200, 5000) * np.exp(-t(.05) * 60), .5), (.04, gurgle, 1), (1.05, sweep(.5, 420, 90) * np.exp(-t(.5) * 5), .5))), "80k")
+    bl = lambda f: np.sign(np.sin(2 * np.pi * f * t(.07))) * np.exp(-t(.07) * 18)
+    save("news", norm(fade(mix(.36, (0, bl(880), 1), (.09, bl(1174), 1), (.18, bl(1568), 1)), .002, .05), .4), "64k")
+
+
 def music():
     """Moll-Polka fuer Tuba, Quetschkommode und Topfdeckel. 16 Takte, Schleife."""
     beat = 60 / 138
@@ -224,3 +245,4 @@ if __name__ == "__main__":
     effects()
     music()
     drama()
+    comedy()

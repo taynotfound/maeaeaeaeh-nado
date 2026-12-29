@@ -4,6 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.taynotfound.maehnado.gl.Builder
+import com.taynotfound.maehnado.gl.Ground
+import com.taynotfound.maehnado.gl.Model
+import com.taynotfound.maehnado.gl.Scene
+import com.taynotfound.maehnado.gl.Shoot
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -37,6 +42,12 @@ class ScreenTest {
         override fun applySettings() {}
     }
 
+    companion object {
+        /** Ein GL-Kontext fuer alle Tests dieser JVM; ohne Mesa bleiben die Bilder ohne 3D. */
+        val gl: MesaGl? by lazy { runCatching { MesaGl() }.onFailure { println("== kein 3D im Test: ${it.stackTraceToString().take(900)}") }.getOrNull() }
+        val scene: Scene? by lazy { gl?.let { Scene(it) } }
+    }
+
     private val w = 720; private val h = 1560
     private val mem = Mem(); private val log = Log()
     private val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -48,8 +59,14 @@ class ScreenTest {
 
     private fun frame(n: Int = 1) = repeat(n) { game.update(1 / 60f); }
     private fun paint(bw: Int = w, bh: Int = h) { game.layout(bw, bh, 40, 0); game.draw(cv) }
+    private fun full(b: Bitmap, c: Canvas) {
+        val g = gl; val sc = scene
+        if (g != null && sc != null) { g.current(); game.shoot()!!.let { sc.collect(Shoot(it.sim, it.t, 1f, it.attract, it.endT, it.height, it.veil), b.width / b.height.toFloat()) }; game.cam = sc.cam; g.tris = 0; g.calls = 0
+            b.setPixels(g.picture(b.width, b.height) { sc.render(b.width, b.height) }, 0, b.width, 0, 0, b.width, b.height); println("== ${g.tris / 1000}k Dreiecke, ${g.calls} Aufrufe") }
+        game.draw(c)
+    }
     private fun shot(name: String) {
-        paint()
+        game.layout(w, h, 40, 0); full(bmp, cv)
         val f = File("build/shots/$name.png"); f.parentFile!!.mkdirs()
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -146,8 +163,15 @@ class ScreenTest {
 
     @Test fun breitesTablet() {
         val b = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888)
-        game.play(8); game.layout(1200, 900, 0, 0); drive(3f); game.layout(1200, 900, 0, 0); game.draw(Canvas(b))
+        game.play(8); game.layout(1200, 900, 0, 0); drive(3f); game.layout(1200, 900, 0, 0); full(b, Canvas(b))
         File("build/shots").mkdirs(); File("build/shots/40_tablet.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun modelleBleibenSchlank() {
+        val all = Model.entries.map { m -> val b = Builder(); m.make(b); assertTrue("$m leer", b.n > 0); assertTrue("$m kaputt", (0 until b.n).all { b.data[it].isFinite() }); m to b.n / Builder.STRIDE / 3 }.sortedByDescending { it.second }
+        println("== " + all.joinToString { "${it.first}=${it.second}" })
+        for (l in listOf(World.levels.first(), World.levels.last())) { val s = Sim(l, IntArray(Up.entries.size), log, 1); println("== Boden ${Ground.build(s.size, s.cells, Sim.CELL, Sim.STREET, Sim.BLOCK, s.blocks.map { Triple(it.x, it.y, it.park) }, l.region.theme).n / Builder.STRIDE / 3}, Leute ${s.actors.size}, Dinge ${s.things.size}") }
+        assertTrue(all.all { it.second < 5000 })
     }
 
     @Test fun symbol() {

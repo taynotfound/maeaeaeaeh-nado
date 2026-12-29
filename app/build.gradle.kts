@@ -10,8 +10,8 @@ android {
         applicationId = "com.taynotfound.maehnado"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "3.0"
     }
     buildTypes {
         release {
@@ -29,6 +29,7 @@ android {
         unitTests.all {
             it.maxHeapSize = "2g"
             it.maxParallelForks = 3
+            it.environment("EGL_PLATFORM", "surfaceless")
             it.testLogging.showStandardStreams = true
         }
     }
@@ -39,4 +40,9 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.khronos:opengl-api:gl1.1-android-2.1_r1") // fehlt in Robolectric
+    // Rendert die 3D-Szene im Test ohne Bildschirm (Mesa)
+    val lwjgl = "3.4.3"
+    for (m in listOf("lwjgl", "lwjgl-opengles", "lwjgl-egl")) testImplementation("org.lwjgl:$m:$lwjgl")
+    for (m in listOf("lwjgl", "lwjgl-opengles")) testRuntimeOnly("org.lwjgl:$m:$lwjgl:natives-linux")
 }

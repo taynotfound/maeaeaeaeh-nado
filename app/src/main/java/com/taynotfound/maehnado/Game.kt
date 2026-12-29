@@ -13,6 +13,9 @@ import com.taynotfound.maehnado.Art.Companion.WHITE
 import com.taynotfound.maehnado.Art.Companion.YELLOW
 import com.taynotfound.maehnado.Art.Companion.alpha
 import com.taynotfound.maehnado.Art.Companion.mix
+import com.taynotfound.maehnado.gl.Camera
+import com.taynotfound.maehnado.gl.FLY_AT
+import com.taynotfound.maehnado.gl.Shoot
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -75,8 +78,11 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     private var newMedals = 0
     private var allMedals = 0
     private var wild = false
-    private var zoom = 1f
-    private var camX = 0f; private var camY = 0f
+    /** Wird vom Renderer gesetzt; die Kamera brauchen wir, um Texte an Figuren zu heften. */
+    var cam: Camera? = null
+    private var demo: Sim? = null
+    private var demoN = 0
+    private var stepDt = 0f
     private var shownScrap = 0f
 
     private var downX = 0f; private var downY = 0f; private var lastY = 0f
@@ -84,9 +90,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     private var held = false; private var dragged = false
     private var denied = 0f
 
-    private val sorted = ArrayList<Ent>()
     private val rf = RectF()
-    private val dash = Paint().apply { color = alpha(WHITE, .55f) }
 
     init { continent = min(World.continents.size - 1, store.unlocked / World.PER_CONTINENT) }
 
@@ -154,7 +158,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         out.stop(Sfx.FLY); out.stop(Sfx.GOAT_LAUGH)
         val lv = IntArray(Up.entries.size) { store.level(Up.entries[it]) }
         sim = Sim(World.levels[index], lv, out, index * 977 + (System.nanoTime() / 1000 % 9999).toInt())
-        paused = false; endT = 0f; fired = 0; gain = 0; offerT = 0f; wild = false; zoom = 0f; shownScrap = 0f
+        paused = false; endT = 0f; fired = 0; gain = 0; offerT = 0f; wild = false; shownScrap = 0f
         go(Screen.PLAY)
     }
 
@@ -164,13 +168,16 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         t += dt
         slide -= slide * min(1f, dt * 12f)
         denied = max(0f, denied - dt)
-        val s = sim ?: return
-        if (screen != Screen.PLAY || paused) return
+        stepDt = 0f
+        val s = sim
+        if (screen != Screen.PLAY || s == null) { stepDt = dt; attract(dt); return }
+        if (paused) return
         if (s.offer != null) { offerT += dt; return }
         val was = s.phase
         val slowed = s.slow > 0f
         s.slow = max(0f, s.slow - dt)
-        s.update(if (slowed) dt * .28f else dt)
+        stepDt = if (slowed) dt * .28f else dt
+        s.update(stepDt)
         shownScrap += (s.scrap - shownScrap) * min(1f, dt * 9f)
         if (s.offer != null) { cancel(); offerT = 0f }
         if (was == Phase.RUN && s.phase != Phase.RUN) { finish(s); endT = if (s.phase == Phase.WON) -.75f else 0f; cancel() }
@@ -187,6 +194,29 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         }
     }
 
+    /** Hinter den Menues spielt der Sturm mit sich selbst. */
+    private fun attract(dt: Float) {
+        var d = demo
+        if (d == null || d.phase != Phase.RUN || d.time > 50f) {
+            d = Sim(World.levels[(store.unlocked + demoN++ * 7) % World.levels.size], IntArray(Up.entries.size) { 5 }, Mute, 4711 + demoN * 31); demo = d
+        }
+        d.offer?.let { o -> d.choose(o[demoN % o.size]) }
+        d.puste = d.maxPuste
+        val aim = d.things.filter { it.alive && it.kind >= Kind.CAR }.minByOrNull { hypot(it.x - d.x, it.y - d.y) + (if (it.kind >= Kind.HOUSE) 0f else 120f) }
+        if (aim != null) { val q = hypot(aim.x - d.x, aim.y - d.y).coerceAtLeast(1f); d.jx += ((aim.x - d.x) / q * .7f - d.jx) * min(1f, dt * 4f); d.jy += ((aim.y - d.y) / q * .7f - d.jy) * min(1f, dt * 4f) }
+        d.slow = max(0f, d.slow - dt)
+        d.update(dt)
+    }
+
+    private object Mute : Fx { override fun sound(s: Sfx, vol: Float, rate: Float) {}; override fun buzz(ms: Long) {} }
+
+    /** Was der 3D-Renderer als naechstes zeigen soll. */
+    fun shoot(): Shoot? {
+        val s = if (screen == Screen.PLAY) sim else null
+        if (s != null) return Shoot(s, t, stepDt, false, endT, h, 0f)
+        return demo?.let { Shoot(it, t, stepDt, true, 0f, h, 0f) }
+    }
+
     private inline fun cue(n: Int, at: Float, f: () -> Unit) { if (fired == n && endT >= at) { fired++; f() } }
 
     private fun finish(s: Sim) {
@@ -196,7 +226,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         gain = if (firstWin) s.scrap else s.scrap / 2
         newMedals = 0
         if (s.phase == Phase.WON) {
-            allMedals = 1 or (if (s.bestCombo >= s.chainGoal) 2 else 0) or (if (s.puste >= s.maxPuste * .5f) 4 else 0)
+            allMedals = 1 or (if (s.bestCombo >= s.chainGoal) 2 else 0) or (if (s.wishNow >= s.wishGoal) 4 else 0)
             newMedals = allMedals and store.medals(idx).inv()
             store.setMedals(idx, store.medals(idx) or allMedals)
             gain += Integer.bitCount(newMedals and 6) * (30 + idx * 8)
@@ -241,34 +271,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         hit(l, tp, r, b, act)
     }
 
-    /** Gewitterhimmel mit Skyline, Hintergrund der Menues. */
-    private fun sky(c: Canvas) {
-        val l = -wrap; val r = W + wrap
-        art.gradient(c, l, r, h, NIGHT, 0xFF3F6E70.toInt(), 0xFFF0B63F.toInt())
-        art.glow(c, 210f, h * .8f, 340f + wrap, h * .3f, 0xFFFFE9A0.toInt(), .55f)
-        val beat = t % 6.5f
-        if (beat < .3f) { art.rect(c, l, 0f, r, h, alpha(WHITE, .22f * (1f - beat / .3f))); val n = (t / 6.5f).toInt(); art.bolt(c, 60f + (n * 137) % 290, h * .08f, h * .72f, n * 13 + 5, 1f - beat / .3f) }
-        // Wolkendecke in zwei Lagen
-        for (lay in 0..1) for (k in 0..8) {
-            val span = W + 2 * wrap + 220f
-            val x = (k * 83f + t * (7f + lay * 9f)) % span - 110f - wrap
-            val y = h * (.055f - lay * .035f) + sin(k * 2.1f) * 12f
-            art.oval(c, x, y, 96f, 40f + (k * 17 % 22), if (lay == 0) 0xFF2B444B.toInt() else 0xFF1E313A.toInt())
-        }
-        // Skyline, die im Wind schwankt
-        for (lay in 0..1) for (k in 0..(12 + (wrap / 20f).toInt() * 2)) {
-            val bw = 30f + (k * 29 + lay * 11) % 26; val bh = h * (.09f + ((k * 37 + lay * 53) % 100) * .0013f) * (1.25f - lay * .35f)
-            val x = -wrap - 10f + k * 37f + lay * 17f; val base = h * (.86f + lay * .045f)
-            c.save(); c.translate(x, base); c.skew(.05f * sin(t * 1.4f + k * .6f + lay), 0f)
-            val col = if (lay == 0) 0xFF55705F.toInt() else 0xFF304C4B.toInt()
-            art.rect(c, 0f, -bh, bw, 60f, col)
-            if (k % 3 == 0) art.rect(c, bw * .42f, -bh - 16f, bw * .5f, -bh, col)
-            if (lay == 1) for (q in 0..5) if ((k * 7 + q * 5) % 3 != 0) art.rect(c, 6f + (q % 2) * (bw - 20f), -bh + 10f + (q / 2) * 17f, 13f + (q % 2) * (bw - 20f), -bh + 18f + (q / 2) * 17f, 0xFFFFD766.toInt())
-            c.restore()
-        }
-        art.oval(c, 60f, h * 1.05f, 340f + wrap, h * .17f, 0xFF223A38.toInt()); art.oval(c, 360f, h * 1.09f, 340f + wrap, h * .18f, 0xFF182C2D.toInt())
-        rain(c, 34, .3f)
-    }
+    /** Schleier ueber der 3D-Buehne, damit Schilder lesbar bleiben. */
+    private fun veil(c: Canvas, a: Float) = full(c, alpha(NIGHT, a))
 
     private fun rain(c: Canvas, n: Int, a: Float) {
         for (k in 0 until n) {
@@ -298,29 +302,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     }
 
     private fun title(c: Canvas) {
-        sky(c)
-        val cy = h * .79f
-        // Kreisende Truemmer hinter dem Titelhelden
-        for (k in 0..7) {
-            val a = -t * 1.1f - k * .785f; val d = 150f + (k * 31 % 60)
-            c.save(); c.translate(200f + cos(a) * d, cy - 90f - k * 26f + sin(a) * 30f); c.rotate(t * 90f + k * 50f)
-            art.round(c, -11f, -8f, 11f, 8f, 2f, INK); art.round(c, -9.5f, -6.5f, 9.5f, 6.5f, 1f, if (k % 3 == 0) RED else if (k % 3 == 1) 0xFFE4BE8C.toInt() else 0xFF5E8C3A.toInt()); c.restore()
-        }
-        art.oval(c, 200f, cy + 4f, 104f, 28f, alpha(INK, .45f))
-        art.tornado(c, 200f + sin(t * .9f) * 14f, cy, 92f, t, sin(t * .9f) * .4f, cos(t * .7f), .2f, if (t % 9f > 7.6f) 1 else 0, null)
-        for (k in 0..3) {
-            val a = t * 1.7f + k * 1.571f
-            val y = cy - 76f - k * 60f + sin(a) * 26f
-            if (sin(a) < -.75f) continue
-            c.save(); c.translate(200f + cos(a) * (100f + k * 24f), y); c.rotate(sin(t * 2 + k) * 24f)
-            when (k) {
-                0 -> { c.scale(1.7f, 1.7f); art.tire(c, t * 5f) }
-                1 -> { c.scale(1.5f, 1.5f); art.goat(c, if (cos(t * 1.7f) > 0) 1f else -1f, 1f, t) }
-                2 -> { c.scale(1.5f, 1.5f); art.shark(c, .5f + .5f * sin(t * 8f)) }
-                else -> { c.scale(1.4f, 1.4f); art.squid(c, t * .6f, 26f) }
-            }
-            c.restore()
-        }
+        art.vignette(c, -wrap, 0f, W + wrap, h, 0xFF101C2B.toInt(), .7f)
+        rain(c, 26, .25f)
         val ty = top + max(128f, h * .16f)
         c.save(); c.rotate(-4f + sin(t * 1.7f) * 1.2f, 200f, ty)
         for (k in 5 downTo 1) art.text(c, "MÄHNADO", 200f, ty + k * 2.2f, 62f, INK, art.loud, Paint.Align.CENTER, 372f, 11f)
@@ -344,7 +327,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     private fun arrow(c: Canvas, x: Float, y: Float, d: Int, col: Int) { art.seg(c, x - d * 6f, y - 11f, x + d * 5f, y, col, 5f); art.seg(c, x + d * 5f, y, x - d * 6f, y + 11f, col, 5f) }
 
     private fun map(c: Canvas) {
-        sky(c)
+        veil(c, .52f)
         val cont = World.continents[continent]
         val base = continent * World.PER_CONTINENT
         wallet(c, 20f, top + 36f)
@@ -397,7 +380,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     }
 
     private fun shopScreen(c: Canvas) {
-        art.gradient(c, -wrap, W + wrap, h, 0xFF2B4A50.toInt(), 0xFF3F6E70.toInt(), 0xFFC79A3C.toInt())
+        veil(c, .62f)
         val head = top + 74f
         val ch = 104f
         val content = Up.entries.size * (ch + 10f) + 84f
@@ -445,113 +428,71 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         }
     }
 
+    /** Bildposition eines Weltpunkts in Bedieneinheiten. */
+    private fun spot(x: Float, y: Float, z: Float): Boolean {
+        val q = cam?.project(x, y, z) ?: return false
+        px = q[0] * (W + 2 * wrap) - wrap; py = q[1] * h
+        return px > -wrap - 60f && px < W + wrap + 60f && py > -60f && py < h + 60f
+    }
+    private var px = 0f; private var py = 0f
+
     private fun world(c: Canvas, s: Sim) {
-        val th = s.level.region.theme
-        full(c, mix(th.ground, INK, .28f))
-        val want = W / (400f + (s.r - 33f) * 4f)
-        val fresh = zoom == 0f
-        zoom = if (fresh) want else zoom + (want - zoom) * .06f
-        val z = zoom * (1f + .07f * s.kick * s.kick)
-        val vw = (W + 2 * wrap) / z; val vh = h / z
-        // Tornado leicht unter der Mitte, damit der Trichter ins Bild passt
-        var cx = if (vw > s.size + 80f) s.size / 2 else s.x.coerceIn(vw / 2 - 40f, s.size - vw / 2 + 40f)
-        var cy = if (vh > s.size + 260f) s.size / 2 else (s.y - s.r * 1.3f).coerceIn(vh / 2 - 190f, s.size - vh / 2 + 110f)
-        // Kamera schaut in Fahrtrichtung voraus und zieht weich nach
-        val gx = (s.vx * .28f).coerceIn(-70f, 70f); val gy = (s.vy * .22f).coerceIn(-60f, 60f)
-        if (fresh) { camX = 0f; camY = 0f }
-        camX += (gx - camX) * .05f; camY += (gy - camY) * .05f
-        if (vw <= s.size + 80f) cx = (cx + camX).coerceIn(vw / 2 - 40f, s.size - vw / 2 + 40f)
-        if (vh <= s.size + 260f) cy = (cy + camY).coerceIn(vh / 2 - 190f, s.size - vh / 2 + 110f)
-        cx += sin(t * 71f) * s.shake * .5f; cy += cos(t * 83f) * s.shake * .5f
-        c.save()
-        c.translate(W / 2, h / 2); c.scale(z, z); c.translate(-cx, -cy)
-        val l = cx - vw / 2 - 90f; val r = cx + vw / 2 + 90f; val tp = cy - vh / 2 - 60f; val b = cy + vh / 2 + 230f
-
-        art.rect(c, 0f, 0f, s.size, s.size, th.street)
-        for (n in 0..s.cells) {
-            val m = n * Sim.CELL + Sim.STREET / 2
-            var a = max(0f, tp - tp % 40f)
-            if (m in l..r) while (a < min(s.size, b)) { c.drawRect(m - 1.5f, a, m + 1.5f, a + 18f, dash); a += 40f }
-            a = max(0f, l - l % 40f)
-            if (m in tp..b) while (a < min(s.size, r)) { c.drawRect(a, m - 1.5f, a + 18f, m + 1.5f, dash); a += 40f }
-        }
-        // Zebrastreifen
-        for (gx2 in 0..s.cells) for (gy2 in 0..s.cells) {
-            val qx = gx2 * Sim.CELL; val qy = gy2 * Sim.CELL
-            if (qx > r || qx + 80f < l || qy > b || qy + 80f < tp) continue
-            for (k in 0..5) { val o = 6f + k * 9f; c.drawRect(qx + o, qy - 13f, qx + o + 5f, qy - 2f, dash); c.drawRect(qx - 13f, qy + o, qx - 2f, qy + o + 5f, dash) }
-        }
-        for (bl in s.blocks) if (bl.x < r && bl.x + Sim.BLOCK > l && bl.y < b && bl.y + Sim.BLOCK > tp) {
-            art.round(c, bl.x - 5f, bl.y - 5f, bl.x + Sim.BLOCK + 5f, bl.y + Sim.BLOCK + 5f, 12f, mix(th.street, WHITE, .45f))
-            art.round(c, bl.x, bl.y, bl.x + Sim.BLOCK, bl.y + Sim.BLOCK, 9f, if (bl.park) th.patch else th.ground)
-            // Wiese ist nie ganz glatt
-            for (k in 0..15) {
-                val q = (k * 7919 + bl.x.toInt() * 31 + bl.y.toInt() * 17) and 0xFFFF
-                val dx = bl.x + 10f + q % 250; val dy = bl.y + 12f + (q / 250 * 53 + k * 41) % 246
-                when (k % 4) {
-                    0 -> art.oval(c, dx, dy, 16f + k, 7f + k * .4f, mix(if (bl.park) th.patch else th.ground, WHITE, .13f))
-                    3 -> art.oval(c, dx, dy, 2.4f, 2.4f, if (th == Theme.ICE) WHITE else if (k % 8 == 3) YELLOW else 0xFFFFF4E4.toInt())
-                    else -> { val gc = mix(th.ground, INK, .22f); art.seg(c, dx, dy, dx - 3f, dy - 6f, gc, 1.7f); art.seg(c, dx + 2f, dy, dx + 4f, dy - 6f, gc, 1.7f) }
-                }
-            }
-            if (bl.park) art.oval(c, bl.x + Sim.BLOCK * .5f, bl.y + Sim.BLOCK * .52f, 62f, 34f, 0xFF8CC5DB.toInt())
-        }
-        for (m in s.marks) if (m.x in l..r && m.y in tp..b) {
-            if (m.puddle) { art.oval(c, m.x, m.y, m.w / 2, m.d / 2, alpha(m.color, .8f)); art.oval(c, m.x + m.w * .4f, m.y + m.d * .3f, m.w * .16f, m.d * .15f, alpha(m.color, .8f)) }
-            else {
-                art.rect(c, m.x - m.w / 2, m.y - m.d / 2, m.x + m.w / 2, m.y + m.d / 2, mix(th.ground, INK, .3f))
-                for (k in 0..5) { val qx = m.x + sin(k * 2.4f + m.x) * m.w * .38f; val qy = m.y + cos(k * 1.7f + m.y) * m.d * .36f; art.rect(c, qx - 7f, qy - 4f, qx + 7f, qy + 4f, INK); art.rect(c, qx - 5.6f, qy - 2.6f, qx + 5.6f, qy + 2.6f, if (k % 2 == 0) m.color else 0xFF8D8790.toInt()) }
-            }
-        }
-        for (g in s.rings) { val u = g.age / .7f; art.ovalLine(c, g.x, g.y, g.r * u, g.r * u, alpha(0xFFBFE6F5.toInt(), 1f - u), 9f * (1f - u) + 1f) }
-
-        // Schatten
-        for (o in s.things) if (o.alive && o.x in l..r && o.y in tp..b) {
-            if (o.kind >= Kind.HOUSE) art.shadow(c, o.x, o.y, o.w, o.d, o.h) else if (o.kind == Kind.TREE) art.oval(c, o.x + 3f, o.y + 3f, 12f, 5f, alpha(INK, .22f))
-        }
-        for (o in s.shots) if (!(o.landed)) art.oval(c, o.x, o.y, 11f, 5f, alpha(INK, .25f))
-        if (s.phase != Phase.LOST || endT < .5f) art.oval(c, s.x, s.y, s.r, s.r * .5f, alpha(INK, .3f))
-
-        // Nach Tiefe sortieren und malen
-        sorted.clear()
-        for (o in s.things) if ((o.alive || o.fall < 1f && o.kind >= Kind.HOUSE) && o.x in l..r && o.y in tp..b) sorted += o
-        for (o in s.actors) if (o.x in l..r && o.y in tp..b) sorted += o
-        for (o in s.shots) sorted += o
-        sorted.sortBy { it.sortY }
-        var drawn = false
-        for (e in sorted) {
-            if (!drawn && e.sortY > s.y) { funnel(c, s); drawn = true }
-            when (e) {
-                is Thing -> art.thing(c, e, th, t, s.carColor(e.variant), s.x, s.y)
-                is Actor -> actor(c, e, s)
-                is Projectile -> shot(c, e)
-            }
-        }
-        if (!drawn) funnel(c, s)
-        for (g in s.sucked) art.sucked(c, g, s.x, s.y, s.r, t)
-        for (g in s.bolts) art.bolt(c, g.x, cy - vh / 2 - 20f, g.y, g.seed, 1f - g.age / .28f)
-
-        for (p in s.particles) if (p.life > 0f && p.x in l..r && p.y in tp..b) {
-            val u = p.life / p.max; val y = p.y - p.z
-            when (p.type) {
-                Bit.DUST -> art.oval(c, p.x, y, p.size * (1.5f - u * .6f), p.size * (1.1f - u * .4f), alpha(p.color, u * .7f))
-                Bit.CHUNK -> { art.rect(c, p.x - p.size / 2 - 1.2f, y - p.size / 2 - 1.2f, p.x + p.size / 2 + 1.2f, y + p.size / 2 + 1.2f, INK); art.rect(c, p.x - p.size / 2, y - p.size / 2, p.x + p.size / 2, y + p.size / 2, p.color) }
-                else -> { art.oval(c, p.x, y, p.size * .6f + 1.2f, p.size * .6f + 1.2f, INK); art.oval(c, p.x, y, p.size * .6f, p.size * .6f, p.color) }
-            }
-        }
-        for (f in s.texts) if (f.life > 0f) {
-            val pop = 1f + max(0f, f.life - 1.15f) * 3f
-            art.text(c, f.text, f.x, f.y, (if (f.big) 34f else 17f) * pop, alpha(f.color, min(1f, f.life * 3f)), art.loud, Paint.Align.CENTER, outline = if (f.life > .3f) 5f else 0f)
-        }
-        c.restore()
         weather(c, s)
+        if (s.phase != Phase.RUN) return
+        for (f in s.texts) if (f.life > 0f && spot(f.x, if (f.big) 90f else 46f, f.y + 24f)) {
+            val pop = 1f + max(0f, f.life - 1.15f) * 3f
+            val size = (if (f.big) 36f else 19f) * pop; val half = min(165f, art.width(f.text, size, art.loud) / 2) + 8f
+            art.text(c, f.text, px.coerceIn(half, W - half), py, size, alpha(f.color, min(1f, f.life * 3f)), art.loud, Paint.Align.CENTER, 330f, if (f.life > .3f) 6f else 0f)
+        }
+        for (b in s.bubbles) bubble(c, b)
+    }
+
+    private fun bubble(c: Canvas, b: Bubble) {
+        val a = b.who
+        val tall = when (a.who) { Who.TRUCK -> 58f; Who.GOAT -> 46f; Who.SITTER -> 40f; Who.KID -> 34f; else -> 36f }
+        if (!spot(a.x, tall, a.y)) return
+        val tx = px; val ty = py
+        val pop = min(1f, b.age * 9f).let { it * (1f + .35f * (1f - it)) } * min(1f, (2.4f - b.age) * 7f).coerceAtLeast(0f)
+        if (pop < .05f) return
+        art.line.typeface = art.sign
+        val lines = split(b.text)
+        val w = lines.maxOf { art.width(it, 19f) } + 22f; val hh = lines.size * 20f + 12f
+        val by = ty - 14f
+        // Links oben haengt die Bewaffnung
+        val cx = tx.coerceIn(w / 2 + if (by - hh < top + 350f && screen == Screen.PLAY) 76f else 6f, W - w / 2 - 6f)
+        if (by - hh < top + 100f) return
+        c.save(); c.scale(pop, pop, tx, ty)
+        tail.rewind(); tail.moveTo(tx.coerceIn(cx - w / 2 + 14f, cx + w / 2 - 14f) - 7f, by - 3f); tail.rLineTo(14f, 0f); tail.lineTo(tx, ty + 1f); tail.close()
+        art.round(c, cx - w / 2 - 2.5f, by - hh - 2.5f, cx + w / 2 + 2.5f, by + 2.5f, 12f, INK)
+        art.line.color = INK; art.line.strokeWidth = 5f; c.drawPath(tail, art.line)
+        art.round(c, cx - w / 2, by - hh, cx + w / 2, by, 10f, WHITE)
+        art.fill.color = WHITE; c.drawPath(tail, art.fill)
+        lines.forEachIndexed { k, l -> art.text(c, l, cx, by - hh + 21f + k * 20f, 19f, INK, art.sign, Paint.Align.CENTER) }
+        c.restore()
+    }
+    private val tail = android.graphics.Path()
+
+    /** Lange Sprueche in zwei etwa gleich lange Zeilen. */
+    private fun split(t: String): List<String> {
+        if (t.length < 17) return listOf(t)
+        val cut = t.indices.filter { t[it] == ' ' }.minByOrNull { abs(it - t.length / 2) } ?: return listOf(t)
+        return listOf(t.substring(0, cut), t.substring(cut + 1))
+    }
+
+    /** Eilmeldung am unteren Rand. */
+    private fun ticker(c: Canvas, s: Sim) {
+        if (s.headline.isEmpty() || s.headAge > 5f) return
+        val e = min(1f, min(s.headAge * 5f, (5f - s.headAge) * 5f)); val y = h - bottom * .6f - 40f * e
+        art.rect(c, -wrap, y, W + wrap, h, INK); art.rect(c, -wrap, y + 2.5f, W + wrap, h, WHITE)
+        art.rect(c, -wrap, y + 2.5f, 50f, h, RED)
+        art.text(c, "EIL", 25f, y + 27f, 22f, WHITE, art.sign, Paint.Align.CENTER)
+        art.text(c, s.headline, 60f, y + 26.5f, 20f, INK, art.sign, max = 330f)
     }
 
     /** Alles, was ueber der Welt liegt: Wolkenschatten, Wind, Niederschlag, Licht. */
     private fun weather(c: Canvas, s: Sim) {
         val th = s.level.region.theme; val l = -wrap; val r = W + wrap; val span = W + 2 * wrap + 300f
         val wild = s.frenzy > 0f
-        for (k in 0..2) { val x = (k * 260f + t * 16f) % span - 150f - wrap; val y = h * (.2f + k * .3f); art.glow(c, x, y, 190f, 110f, 0xFF16263A.toInt(), .3f) }
         when (th) {
             Theme.MILD -> rain(c, 26, .32f)
             Theme.ICE, Theme.ALPINE -> for (k in 0 until 30) { val y = (t * (70f + k % 5 * 22f) + k * 97f) % (h + 20f) - 10f; val x = ((k * 53f + sin(t * 1.3f + k) * 22f - t * 40f) % (W + 2 * wrap) + W + 2 * wrap) % (W + 2 * wrap) - wrap; val q = 1.6f + k % 3; art.oval(c, x, y, q, q, alpha(WHITE, .85f)) }
@@ -566,45 +507,15 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             art.line.color = alpha(WHITE, .3f * v * sin(p * 3.14f)); art.line.strokeWidth = 2.4f
             c.drawArc(rf, Math.toDegrees(a.toDouble()).toFloat() + t * 130f, 26f, false, art.line)
         }
-        art.vignette(c, l, 0f, r, h, if (wild) 0xFF3A1466.toInt() else 0xFF101C2B.toInt(), if (wild) .95f else .62f)
+        art.vignette(c, l, 0f, r, h, if (wild) 0xFF3A1466.toInt() else 0xFF101C2B.toInt(), if (wild) .8f else .42f)
         val low = s.puste / s.maxPuste
         if (s.phase == Phase.RUN && low < .28f && !wild) art.vignette(c, l, 0f, r, h, RED, (1f - low / .28f) * (.55f + .35f * sin(t * 7f)))
         if (s.flash > 0f) art.rect(c, l, 0f, r, h, alpha(WHITE, s.flash * .55f))
     }
 
-    private fun funnel(c: Canvas, s: Sim) {
-        val sp = s.speed()
-        if (s.phase == Phase.LOST) {
-            val k = max(0f, 1f - endT * 1.4f)
-            if (k > .05f) art.tornado(c, s.x, s.y, s.r * k, t, 0f, 0f, 0f, 2, null)
-        } else art.tornado(c, s.x, s.y, s.r, t, s.vx / sp, s.vx / sp, s.vy / sp, if (s.frenzy > 0f) 1 else 0, s.orbit)
-    }
-
-    private fun actor(c: Canvas, a: Actor, s: Sim) {
-        when (a.who) {
-            Who.PERSON -> art.person(c, a, s.shirt(a.variant), t, s.level.region.theme == Theme.ICE)
-            Who.KID -> { c.save(); c.translate(a.x, a.y); art.kidBody(c, s.shirt(a.variant), t * 12f + a.variant); c.restore() }
-            Who.GOAT -> { c.save(); c.translate(a.x, a.y); c.scale(1.15f, 1.15f); art.goat(c, a.face, a.laugh, t + a.variant); c.restore() }
-            Who.TRUCK -> art.truck(c, a, t)
-        }
-    }
-
-    private fun shot(c: Canvas, s: Projectile) {
-        c.save(); c.translate(s.x, s.y - s.z)
-        when (s.type) {
-            Shot.TIRE -> { c.translate(0f, -12f); art.tire(c, s.age * 14f * if (s.vx < 0) -1 else 1) }
-            Shot.SHARK -> { c.translate(0f, -10f); if (s.vx < 0) c.scale(-1f, 1f); c.rotate(sin(s.age * 12f) * 9f); c.scale(1.25f, 1.25f); art.shark(c, abs(sin(s.age * 10f))) }
-            Shot.SQUID -> { c.scale(1.5f, 1.5f); art.squid(c, s.age, if (s.landed) 46f else 20f) }
-            Shot.DIXI -> { c.rotate(s.age * 420f); c.scale(1.15f, 1.15f); art.dixi(c) }
-            Shot.GOAT -> { c.rotate(s.age * 300f); c.scale(1.6f, 1.6f); c.translate(0f, 10f); art.goat(c, 1f, 1f, t) }
-            Shot.KID -> { c.rotate(s.age * 400f); c.translate(0f, 12f); c.scale(1.2f, 1.2f); art.kidBody(c, 0xFF6C4A8C.toInt(), s.age * 20f) }
-            Shot.GUST -> for (k in 0..2) { rf.set(-13f + k * 3f, -12f + k * 4f, 13f - k * 3f, 12f - k * 4f); art.line.color = if (k % 2 == 0) WHITE else 0xFF7CC8EA.toInt(); art.line.strokeWidth = 3.4f; c.drawArc(rf, s.age * 500f + k * 120f, 210f, false, art.line) }
-        }
-        c.restore()
-    }
-
     private fun hud(c: Canvas, s: Sim) {
         if (s.phase != Phase.RUN) return
+        ticker(c, s)
         val y = top + 10f
         // Puste
         val low = s.puste < s.maxPuste * .28f
@@ -625,6 +536,12 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         val rw = 320f * if (s.frenzy > 0f) s.frenzy / 6f else s.rage
         if (rw > 5f) art.round(c, 12f, y2 + 34f, 12f + rw, y2 + 50f, 5f, if (s.frenzy > 0f && (t * 10).toInt() % 2 == 0) WHITE else if (s.rage > .8f) 0xFFC98BFF.toInt() else VIOLET)
         art.text(c, "Mählstrom", 20f, y2 + 47.5f, 16f, WHITE, outline = 4f)
+        // Ziegenwunsch
+        val done = s.wishNow >= s.wishGoal
+        art.round(c, 10f, y2 + 58f, 226f, y2 + 86f, 9f, INK); art.round(c, 12f, y2 + 60f, 224f, y2 + 84f, 7f, if (done) GREEN else 0xFFF4EFE2.toInt())
+        c.save(); c.translate(27f, y2 + 74f); c.scale(.095f, .095f); art.goatHead(c, if (done) abs(sin(t * 12f)) else .1f); c.restore()
+        art.text(c, if (done) "Ziege zufrieden" else "Ziege will " + s.wish.text.format(s.wishGoal), 44f, y2 + 78f, 17f, if (done) WHITE else INK, max = 132f)
+        art.text(c, "${min(s.wishNow, s.wishGoal)}/${s.wishGoal}", 218f, y2 + 78f, 18f, if (done) WHITE else INK, align = Paint.Align.RIGHT)
         // Sturmstufe
         art.round(c, 342f, y + 58f, 392f, y + 100f, 10f, INK); art.round(c, 344.5f, y + 60.5f, 389.5f, y + 97.5f, 8f, if (s.frenzy > 0f) VIOLET else YELLOW)
         art.text(c, "F${s.stage}", 367f, y + 89f, 25f + 12f * s.kick, if (s.frenzy > 0f) WHITE else INK, art.loud, Paint.Align.CENTER)
@@ -642,7 +559,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.rect(c, 358f, y + 14f, 364f, y + 36f, INK); art.rect(c, 370f, y + 14f, 376f, y + 36f, INK)
         hit(338f, y - 6f, 400f, y + 58f) { paused = true }
         // Bewaffnung mit Ladeanzeige
-        var iy2 = y2 + 78f
+        var iy2 = y2 + 112f
         for (u in Up.entries) if (u.absurd && s.lv[u.ordinal] > 0) {
             art.oval(c, 30f, iy2, 19f, 19f, INK); art.oval(c, 30f, iy2, 17f, 17f, 0xFFF4EFE2.toInt())
             c.save(); c.translate(30f, iy2); c.scale(.56f, .56f); art.icon(c, u, t); c.restore()
@@ -654,10 +571,11 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         // Ortsschild zum Einstieg
         val intro = min(1f, min(s.time * 4f, (3.6f - s.time) * 4f))
         if (intro > 0f) {
-            val iy = y2 + 66f - (1f - intro) * 260f
-            art.plate(c, 50f, iy, 350f, iy + 92f, YELLOW, INK, 10f)
+            val iy = y2 + 96f - (1f - intro) * 330f
+            art.plate(c, 50f, iy, 350f, iy + 116f, YELLOW, INK, 10f)
             art.text(c, s.level.city.name, 200f, iy + 44f, 38f, INK, art.sign, Paint.Align.CENTER, 270f)
             art.text(c, s.level.city.joke, 200f, iy + 73f, 19f, INK, art.sign, Paint.Align.CENTER, 274f)
+            art.text(c, "Ziegenwunsch: " + s.wish.text.format(s.wishGoal) + ". " + s.wish.why, 200f, iy + 98f, 17f, RED, art.sign, Paint.Align.CENTER, 280f)
         }
         // Daumenknueppel
         if (held && dragged && !paused) {
@@ -725,18 +643,9 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
     private fun wonBox(c: Canvas, s: Sim) {
         if (endT < 0f) return
-        full(c, alpha(0xFF2F5A5C.toInt(), .94f * ease(0f, .35f)))
-        // Strahlen
-        art.fill.color = alpha(YELLOW, .5f * ease(.3f, .7f))
-        val gx = 200f; val gy = h * .43f
-        rf.set(gx - 900f, gy - 900f, gx + 900f, gy + 900f)
-        for (k in 0 until 9) c.drawArc(rf, t * 9f + k * 40f, 20f, true, art.fill)
-        // Ziege
+        val gy = h * .36f
         val laughing = endT > .45f && endT < 3.6f
-        val ha = if (laughing) abs(sin(endT * 19f)) else .12f + .1f * sin(t * 2f)
-        c.save(); c.translate(gx, gy + 24f + (1f - ease(.25f, .6f)) * h); val z = 1.08f; c.scale(z, z); c.rotate(if (laughing) sin(endT * 9.5f) * 7f else 0f); c.translate(0f, if (laughing) -ha * 9f else 0f)
-        art.goatHead(c, ha); c.restore()
-        if (laughing) for (k in 0..2) { val u = ((endT - .45f) * .9f + k * .33f) % 1f; art.text(c, "HÄ", 200f + (if (k % 2 == 0) -1 else 1) * (110f + u * 50f), gy - 20f - u * 130f + k * 26f, 30f + 14f * u, alpha(WHITE, 1f - u), art.loud, Paint.Align.CENTER, outline = if (u < .7f) 6f else 0f) }
+        if (laughing) for (k in 0..2) { val u = ((endT - .45f) * .9f + k * .33f) % 1f; art.text(c, "HÄ", 200f + (if (k % 2 == 0) -1 else 1) * (110f + u * 50f), gy - 20f - u * 130f + k * 26f, 30f + 14f * u, alpha(WHITE, min(1f, (1f - u) * 5f)), art.loud, Paint.Align.CENTER, outline = if (u < .8f) 6f else 0f) }
         // Ortsausgangsschild
         val sy = top + 26f - (1f - ease(0f, .35f)) * 220f
         art.plate(c, 36f, sy, 364f, sy + 104f, YELLOW, INK, 12f)
@@ -748,7 +657,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         val p = ease(1.3f, 1.7f)
         if (p <= 0f) return
         val idx = s.level.index
-        val y = h - (bottom + 282f) * p
+        val y = h - (bottom + 352f) * p
         art.plate(c, 14f, y, 386f, h + 30f, WHITE, INK, 14f)
         val headline = when {
             !firstWin -> "Nochmal drübergefegt"
@@ -756,80 +665,61 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             idx % 6 == 5 -> "${s.level.continent.name} ist komplett verweht"
             else -> "Ort verlassen. Dauerhaft."
         }
-        art.text(c, headline, 200f, y + 40f, 29f, INK, art.sign, Paint.Align.CENTER, 340f)
-        for (k in 0..2) {
-            val e = ((endT - 1.75f - k * .28f) * 5f).coerceIn(0f, 1f); val got = allMedals shr k and 1 == 1; val x = 78f + k * 122f
-            art.medal(c, x, y + 82f, 25f, false)
-            if (got && e > 0f) { c.save(); c.translate(x, y + 82f); val z2 = 1f + (1f - e) * 1.6f; c.scale(z2, z2); art.medal(c, 0f, 0f, 25f, true); c.restore() }
-            art.text(c, when (k) { 0 -> "Ort verweht"; 1 -> "${s.chainGoal}er-Kette"; else -> "Halbe Puste übrig" }, x, y + 126f, 17f, if (got) INK else 0xFF6B706F.toInt(), art.sign, Paint.Align.CENTER, 106f)
+        art.text(c, "Schadensmeldung Nr. ${4711 + idx * 13}", 30f, y + 30f, 18f, 0xFF6B706F.toInt())
+        art.text(c, headline, 30f, y + 59f, 28f, INK, max = 340f)
+        art.rect(c, 30f, y + 69f, 370f, y + 71f, INK)
+        damage(s).forEachIndexed { k, (what, n) ->
+            val e = ((endT - 1.6f - k * .16f) * 5f).coerceIn(0f, 1f); if (e <= 0f) return@forEachIndexed
+            val ly = y + 91f + k * 21f
+            art.text(c, what, 30f - (1f - e) * 30f, ly, 18.5f, alpha(INK, e), max = 280f); art.text(c, "${(n * e).toInt()}", 370f, ly, 20f, alpha(INK, e), align = Paint.Align.RIGHT)
         }
-        stats(c, s, y + 158f)
-        nav(c, y + 190f, if (idx + 1 < World.levels.size) "Nächster Ort" else "Zur Karte") { if (idx + 1 < World.levels.size) play(idx + 1) else leave() }
+        for (k in 0..2) {
+            val e = ((endT - 1.75f - k * .28f) * 5f).coerceIn(0f, 1f); val got = allMedals shr k and 1 == 1; val x = 78f + k * 122f; val my = y + 222f
+            art.medal(c, x, my, 19f, false)
+            if (got && e > 0f) { c.save(); c.translate(x, my); val z2 = 1f + (1f - e) * 1.6f; c.scale(z2, z2); art.medal(c, 0f, 0f, 19f, true); c.restore() }
+            art.text(c, when (k) { 0 -> "Ort verweht"; 1 -> "${s.chainGoal}er-Kette"; else -> s.wish.text.format(s.wishGoal) }, x, my + 36f, 16f, if (got) INK else 0xFF6B706F.toInt(), art.sign, Paint.Align.CENTER, 112f)
+        }
+        val st2 = ((endT - 2.7f) * 6f).coerceIn(0f, 1f)
+        if (st2 > 0f) {
+            val z2 = 1f + (1f - st2) * 2f; val word = Jokes.stamps[idx % Jokes.stamps.size]; val sw = art.width(word, 29f, art.loud) / 2 + 12f
+            c.save(); c.translate(258f, y + 128f); c.rotate(-13f); c.scale(z2, z2)
+            art.roundLine(c, -sw, -23f, sw, 19f, 6f, alpha(RED, .85f * st2), 4.5f); art.text(c, word, 0f, 9f, 29f, alpha(RED, .85f * st2), art.loud, Paint.Align.CENTER); c.restore()
+        }
+        nav(c, y + 274f, if (idx + 1 < World.levels.size) "Nächster Ort" else "Zur Karte") { if (idx + 1 < World.levels.size) play(idx + 1) else leave() }
     }
 
-    private fun stats(c: Canvas, s: Sim, y: Float) {
-        val extra = buildList {
-            add("+$gain Schrott")
-            if (s.brains > 0) add(if (s.brains == 1) "1 Gehirn" else "${s.brains} Gehirne")
-            if (s.peopleShocked > 0) add("${s.peopleShocked}-mal Schockstarre")
-        }
-        art.text(c, extra.joinToString("   "), 200f, y, 22f, GREEN, art.sign, Paint.Align.CENTER, 344f)
-    }
+    /** Die Versicherung will es genau wissen. */
+    private fun damage(s: Sim) = listOf(
+        "Häuser, standen im Weg" to s.count[Kind.HOUSE.ordinal] + s.count[Kind.BLOCK.ordinal] + s.count[Kind.TOWER.ordinal],
+        "Gehirne, geplatzt" to s.brains,
+        "Männer, weiterhin auf Klo" to s.sitters,
+        "Kinder, begeistert" to s.kidsFlown,
+        "Autos, waren falsch geparkt" to s.count[Kind.CAR.ordinal],
+        "Leute, spontan verreist" to s.taken,
+        "Bäume, wollten eh weg" to s.count[Kind.TREE.ordinal],
+        "Schrott, eingesteckt" to gain
+    ).filter { it.second > 0 }.let { it.take(4) + it.last() }.distinct()
 
     private fun nav(c: Canvas, y: Float, label: String, next: () -> Unit) {
         button(c, 30f, y, 222f, y + 58f, label, YELLOW, INK, 27f, next)
         button(c, 234f, y, 370f, y + 58f, "Aufrüsten", GREEN, WHITE, 25f) { shop() }
     }
 
-    private val FLY_AT get() = 1.1f
-
-    /** Flugzeit ohne die Pausen, in denen die Fliege (auch im Ton) sitzt. */
-    private fun flown(u: Float) = u - (u - 2.64f).coerceIn(0f, .54f) - (u - 5.33f).coerceIn(0f, .4f) - max(0f, u - 6.9f)
-
     private fun lostBox(c: Canvas, s: Sim) {
-        full(c, alpha(INK, .5f * ease(0f, .3f)))
         val land = .32f
-        val u = (endT / land).coerceIn(0f, 1f)
-        val len = h * .62f
-        val slip = if (endT > land) (1f - 1f / (1f + (endT - land) * .5f)) * h * .1f else 0f
-        val jolt = if (endT > land) kotlin.math.exp(-(endT - land) * 9f) else 0f
-        val tx = 196f + sin(endT * 90f) * jolt * 9f; val ty = h * .13f + slip
-        if (endT > land) {
-            // Schleimspur und Spritzer
-            val a = 0xFF7A2347.toInt()
-            art.round(c, 150f, h * .13f, 246f, ty + len * .4f, 44f, alpha(PINK, .35f))
-            for (k in 0..13) {
-                val g = k * 2.4f; val d = 104f + (k * 37 % 90)
-                val px = 200f + cos(g) * d; val py = h * .4f + sin(g) * d * 1.55f; val rr = 7f + (k * 13 % 15)
-                val run = min(1f, (endT - land) * .3f) * (24f + k * 7 % 50)
-                art.round(c, px - rr * .32f, py, px + rr * .32f, py + run, rr * .3f, a); art.oval(c, px, py, rr, rr * .9f, a); art.oval(c, px - rr * .3f, py - rr * .3f, rr * .24f, rr * .2f, PINK)
-            }
-        }
-        c.save(); c.translate(tx, ty); val z = 1f + (1f - u) * 2.6f; c.scale(z * (1f + jolt * .3f), z * (1f - jolt * .12f)); c.rotate((1f - u) * 80f - 7f)
-        art.tentacle(c, len, if (endT < 1.4f) endT * 4f else endT * .4f); c.restore()
         if (endT > land && endT < land + .3f) {
             val f = (endT - land) / .3f
             c.save(); c.rotate(-8f, 200f, h * .3f); art.text(c, "KLATSCH", 200f, h * .33f, 66f + f * 14f, WHITE, art.loud, Paint.Align.CENTER, 390f, 12f); c.restore()
         }
-        // Fliege
-        val ft = endT - FLY_AT
-        if (ft > 0f) {
-            val w = flown(ft); val e = .03f
-            fun fx(v: Float) = 200f + sin(v * 2.3f) * 120f + sin(v * 5.1f + 1f) * 48f
-            fun fy(v: Float) = h * .36f + cos(v * 1.7f) * h * .16f + sin(v * 4.3f) * 40f
-            val came = min(1f, ft * 1.6f)
-            val x = fx(w) * came + (1 - came) * -40f; val y = fy(w)
-            val rot = Math.toDegrees(kotlin.math.atan2(fy(w + e) - fy(w), fx(w + e) - fx(w)).toDouble()).toFloat() + 90f
-            val sits = flown(ft + .01f) - w < .005f
-            art.oval(c, x + 6f, y + 12f, 9f, 6f, alpha(INK, if (sits) .35f else .14f)); art.fly(c, x, y, rot, sits, t)
-        }
         val p = ease(1.5f, 1.9f)
         if (p <= 0f) return
-        val y = h - (bottom + 206f) * p
+        val y = h - (bottom + 228f) * p
         art.plate(c, 14f, y, 386f, h + 30f, WHITE, INK, 14f)
-        art.text(c, "Laues Lüftchen", 200f, y + 40f, 32f, INK, art.sign, Paint.Align.CENTER, 340f)
-        art.text(c, "${s.level.city.name} steht noch. ${(min(1f, s.progress / s.target) * 100).toInt()} % hattest du. +$gain Schrott", 200f, y + 74f, 20f, 0xFF45424F.toInt(), art.sign, Paint.Align.CENTER, 348f)
+        val pc = (min(1f, s.progress / s.target) * 100).toInt()
+        art.text(c, if (pc >= 85) "Nur noch ${100 - pc} %!" else if (pc >= 50) "Laues Lüftchen" else "Das war ein Pups", 200f, y + 42f, 34f, if (pc >= 85) RED else INK, art.sign, Paint.Align.CENTER, 340f)
+        art.text(c, "${s.level.city.name} steht noch.  +$gain Schrott", 200f, y + 72f, 21f, GREEN, art.sign, Paint.Align.CENTER, 348f)
+        art.text(c, Jokes.lost[(s.level.index + pc) % Jokes.lost.size], 200f, y + 100f, 21f, 0xFF45424F.toInt(), art.sign, Paint.Align.CENTER, 348f)
         val idx = s.level.index
-        nav(c, y + 116f, "Nochmal") { play(idx) }
+        nav(c, y + 138f, "Nochmal") { play(idx) }
     }
 }

@@ -1,13 +1,14 @@
 # Mähnado
 
-Ein Tornado verwüstet die Welt, Ort für Ort. Natives Android-Spiel in Kotlin, ohne Engine und ohne Bilddateien: Alles wird live auf ein Canvas gezeichnet.
+Ein Tornado verwüstet die Welt, Ort für Ort. Natives Android-Spiel in Kotlin, ohne Engine und ohne Bild- oder Modelldateien: Stadt, Ziegen und Sturm sind 3D-Modelle, die der Code beim Start selbst baut (OpenGL ES 3).
 
 ## Spielprinzip
 
 - Daumen aufs Display, ziehen, Häuser zerlegen. Die **Puste** sinkt ständig, Abriss füllt sie wieder auf.
 - Der Sturm wächst in jedem Ort von F1 bis F4. Bei jeder Stufe suchst du dir eines von drei Extras aus, das nur für diesen Ort gilt.
 - Schneller Abriss gibt eine **Kette**. Genug Abriss löst den **Mählstrom** aus: sechs Sekunden Blitze, doppelte Kraft und keine Puste-Sorgen.
-- Pro Ort gibt es drei Ziegentaler: gewonnen, Kette geschafft, halbe Puste übrig.
+- Pro Ort gibt es drei Ziegentaler: gewonnen, Kette geschafft, Ziegenwunsch erfüllt (zum Beispiel acht Autos, sie parken auf der Wiese).
+- Die Leute reden mit, der Liveticker kommentiert, und wer beim Abriss auf dem Klo saß, liest weiter.
 - Ziel-Verwüstung erreicht: Eine Ziege lacht dich an. Puste leer: Ein abgerissener Tentakel klatscht auf den Bildschirm, und eine Fliege interessiert sich dafür.
 - Ab dem zweiten Ort bläst der Wetterdienst mit kalter Luft zurück.
 - Die Welt besteht aus 7 Kontinenten, 14 Regionen und 42 Orten. Länder gibt es absichtlich nicht.
@@ -23,10 +24,12 @@ Ein Tornado verwüstet die Welt, Ort für Ort. Natives Android-Spiel in Kotlin, 
 
 ## Bauen
 
-Braucht JDK 17 oder neuer und das Android SDK 36. Läuft ab Android 8.
+Braucht JDK 17 oder neuer und das Android SDK 36. Läuft ab Android 8 mit OpenGL ES 3.
 
     ./gradlew installDebug        # aufs Handy
     ./gradlew testDebugUnitTest   # Tests, Bilder landen in app/build/shots
+
+Die Testbilder brauchen Mesa (`libegl1 libgles2 libegl-mesa0`), sonst fehlt darin die 3D-Szene.
 
 Zwei Bots spielen in den Tests die ganze Kampagne durch und prüfen so die Balance. Wer an Zahlen in `Sim.kt` oder `World.kt` dreht, sollte sie laufen lassen.
 
@@ -36,9 +39,13 @@ Zwei Bots spielen in den Tests die ganze Kampagne durch und prüfen so die Balan
 | --- | --- |
 | `World.kt` | Kontinente, Regionen, Orte, Sprüche, Upgrades und Preise |
 | `Sim.kt` | Spielregeln, frei von Android |
-| `Art.kt` | Alle Zeichnungen |
-| `Game.kt` | Bildschirme, Eingabe, Kamera |
-| `MainActivity.kt` | Render-Thread, Ton, Vibration, Spielstand |
+| `Jokes.kt` | Sprüche, Schlagzeilen, Ziegenwünsche |
+| `gl/Models.kt` | Alle 3D-Modelle |
+| `gl/Scene.kt` | Kamera, Animation, Schatten, Schlussbilder |
+| `gl/Shaders.kt`, `gl/Geo.kt`, `gl/Gl.kt` | Shader, Geometrie-Baukasten, OpenGL-Schicht |
+| `Art.kt` | Gezeichnete Symbole und Schrift |
+| `Game.kt` | Bildschirme, Eingabe, Anzeige |
+| `MainActivity.kt` | Ansicht, Auflösungsautomatik, Ton, Vibration, Spielstand |
 | `tools/make_sounds.py` | Erzeugt alle Sounds neu (numpy, ffmpeg) |
 
 ## Fremdmaterial

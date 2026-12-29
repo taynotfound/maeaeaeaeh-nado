@@ -13,7 +13,7 @@ abstract class BotTest {
     }
 
     /** lazy: Anteil der Zeit, in der der Bot traeumt und nicht steuert. */
-    protected fun play(sim: Sim, lazy: Float): Sim {
+    protected fun play(sim: Sim, lazy: Float, keen: Boolean = false): Sim {
         var goal: Thing? = null
         var frame = 0
         while (sim.phase == Phase.RUN && sim.time < 400f) {
@@ -21,7 +21,13 @@ abstract class BotTest {
             if (goal == null || !goal.alive) goal = sim.things.filter { it.alive && it.kind != Kind.BENCH }
                 .minByOrNull { (it.dist(sim.x, sim.y) + 60f) / it.kind.value.coerceAtMost(20) }
             val g = goal!!
-            val dx = g.x - sim.x; val dy = g.y - sim.y; val d = hypot(dx, dy)
+            // keen: jagt dem Ziegenwunsch nach, solange die Puste reicht
+            val hunt = if (!keen || sim.wishNow >= sim.wishGoal || sim.puste < sim.maxPuste * .45f) null else when (sim.wish) {
+                Wish.CARS, Wish.TREES -> sim.things.filter { it.alive && it.kind == (if (sim.wish == Wish.CARS) Kind.CAR else Kind.TREE) }.map { it.x to it.y }
+                Wish.PEOPLE, Wish.SITTERS -> sim.actors.filter { it.who == (if (sim.wish == Wish.PEOPLE) Who.PERSON else Who.SITTER) }.map { it.x to it.y }
+                Wish.RAGE -> null
+            }?.minByOrNull { hypot(it.first - sim.x, it.second - sim.y) }?.takeIf { hypot(it.first - sim.x, it.second - sim.y) < 420f }
+            val dx = (hunt?.first ?: g.x) - sim.x; val dy = (hunt?.second ?: g.y) - sim.y; val d = hypot(dx, dy)
             val dream = (frame / 30) % 10 < lazy * 10
             if (d > 12f && !dream) { sim.jx = dx / d; sim.jy = dy / d } else { sim.jx = 0f; sim.jy = 0.0001f }
             sim.update(1 / 60f)
@@ -90,6 +96,36 @@ class SimTest : BotTest() {
         val lv = IntArray(Up.entries.size).also { it[Up.REIFEN.ordinal] = 4 }
         assertTrue(play(Sim(World.levels[2], lv, Mute), .1f).brains > 0)
     }
+
+    @Test fun ziegenwunschIstUeberallErfuellbar() {
+        var met = 0; var won = 0
+        for (l in World.levels) {
+            val lv = IntArray(Up.entries.size) { minOf(Up.MAX, (l.index + 2) / 3) }
+            val s = Sim(l, lv, Mute, 5)
+            val there = when (s.wish) {
+                Wish.CARS -> s.things.count { it.kind == Kind.CAR }
+                Wish.TREES -> s.things.count { it.kind == Kind.TREE }
+                Wish.PEOPLE -> s.actors.count { it.who == Who.PERSON }
+                Wish.SITTERS -> s.things.count { (it.kind == Kind.HOUSE || it.kind == Kind.BLOCK) && it.variant % 7 == 0 }
+                Wish.RAGE -> 99
+            }
+            play(s, .1f, keen = true)
+            if (s.phase == Phase.WON) won++
+            println("== Wunsch ${l.city.name}: ${s.wish} ${s.wishNow}/${s.wishGoal}, vorhanden $there")
+            assertTrue("${l.city.name}: ${s.wish} $there fuer ${s.wishGoal}", there >= s.wishGoal * 1.3f)
+            if (s.wishNow >= s.wishGoal) met++
+        }
+        println("== Wuensche erfuellt: $met von 42, gewonnen $won")
+        assertTrue("$met", met >= 25); assertTrue("$won", won >= 30)
+    }
+
+    @Test fun derMannAufDemKloLiestWeiter() {
+        var sat = 0; var lines = 0
+        repeat(5) { val s = play(Sim(World.levels[it], IntArray(Up.entries.size) { 3 }, Mute, 9 + it), .1f); sat += s.sitters + s.actors.count { a -> a.who == Who.SITTER }; if (s.headline.isNotEmpty()) lines++ }
+        assertTrue("niemand sass", sat > 0); assertEquals(5, lines)
+    }
+
+    @Test fun jederAnlassHatEineSchlagzeile() { for (n in News.entries) for (k in 0..9) assertTrue(Jokes.line(n, k).isNotBlank()) }
 
     @Test fun weltHat42Orte() {
         assertEquals(42, World.levels.size)
