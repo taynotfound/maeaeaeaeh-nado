@@ -238,7 +238,7 @@ class ScreenTest {
 
     @Test fun updateLiestNurEigeneVeroeffentlichungen() {
         fun j(tag: String, url: String) = "{\"tag_name\":\"$tag\",\"assets\":[{\"name\":\"a.apk\",\"size\":5,\"digest\":\"sha256:ab\",\"browser_download_url\":\"$url\"}]}"
-        val ok = Release.parse(j("v5.1", "https://github.com/taynotfound/sharknadolikegame/releases/download/v5.1/a.apk"))!!
+        val ok = Release.parse(j("v5.1", "https://github.com/taynotfound/maeaeaeaeh-nado/releases/download/v5.1/a.apk"))!!
         assertEquals("5.1", ok.version); assertEquals("ab", ok.sha256)
         assertEquals(null, Release.parse(j("v9", "https://example.com/a.apk"))); assertEquals(null, Release.parse("{\"message\":\"Not Found\"}"))
         assertTrue(Release.newer("5.1", "5.0") && Release.newer("5.10", "5.9") && Release.newer("6", "5.9") && !Release.newer("5.0", "5.0") && !Release.newer("4.9", "5.0") && !Release.newer("x", "5.0"))

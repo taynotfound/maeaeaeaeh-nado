@@ -21,7 +21,7 @@ import kotlin.concurrent.thread
 /** Was in der neuesten Veroeffentlichung steht. */
 class Release(val version: String, val url: String, val size: Long, val sha256: String?) {
     companion object {
-        private const val HOME = "https://github.com/taynotfound/sharknadolikegame/releases/download/"
+        private const val HOME = "https://github.com/taynotfound/maeaeaeaeh-nado/releases/download/"
 
         /** Nur APKs aus dem eigenen Repository zaehlen, alles andere gilt als kein Update. */
         fun parse(json: String): Release? = runCatching {
@@ -156,7 +156,7 @@ class SelfUpdate(private val act: Activity) : Updater {
 
     internal companion object {
         @SuppressLint("StaticFieldLeak") var current: SelfUpdate? = null // release() raeumt auf
-        private const val API = "https://api.github.com/repos/taynotfound/sharknadolikegame/releases/latest"
+        private const val API = "https://api.github.com/repos/taynotfound/maeaeaeaeh-nado/releases/latest"
     }
 }
 

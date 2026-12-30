@@ -51,11 +51,11 @@ jobs:
           CERT: fc66ee11b20fe360bfbe6f41df02b99283eacf184d6cf8dccab245bdd74ca865
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          apk="maehnado-v$VERSION.apk"
+          apk="maeaeaeaeh-nado-v$VERSION.apk"
           "$tools/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/key.keystore" --ks-pass pass:android --ks-key-alias androiddebugkey --out "$apk" aligned.apk
           "$tools/apksigner" verify --print-certs "$apk" | grep -q "$CERT"
-          gh release create "v$VERSION" "$apk" --target "$GITHUB_SHA" --title "Mähnado $VERSION" --generate-notes --latest
+          gh release create "v$VERSION" "$apk" --target "$GITHUB_SHA" --title "Määääh-Nado $VERSION" --generate-notes --latest
       - name: Schluessel loeschen
         if: always()
         run: rm -f "$RUNNER_TEMP/key.keystore"

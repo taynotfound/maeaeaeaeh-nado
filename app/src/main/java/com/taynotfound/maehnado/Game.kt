@@ -338,8 +338,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         rain(c, 26, .25f)
         val ty = top + max(128f, h * .16f)
         c.save(); c.rotate(-4f + sin(t * 1.7f) * 1.2f, 200f, ty)
-        for (k in 5 downTo 1) art.text(c, "MÄHNADO", 200f, ty + k * 2.2f, 62f, INK, art.loud, Paint.Align.CENTER, 372f, 11f)
-        art.text(c, "MÄHNADO", 200f, ty, 62f, YELLOW, art.loud, Paint.Align.CENTER, 372f, 11f)
+        for (k in 5 downTo 1) art.text(c, "MÄÄÄÄH-NADO", 200f, ty + k * 2.2f, 62f, INK, art.loud, Paint.Align.CENTER, 372f, 11f)
+        art.text(c, "MÄÄÄÄH-NADO", 200f, ty, 62f, YELLOW, art.loud, Paint.Align.CENTER, 372f, 11f)
         c.restore()
         art.text(c, if (poked > 0f) "»" + Jokes.poke[pokes % Jokes.poke.size] + "«" else Jokes.splash[(splash + (t / 7f).toInt()) % Jokes.splash.size], 200f, ty + 40f, 22f, WHITE, art.sign, Paint.Align.CENTER, 360f, 5f)
         val by = h - bottom - 92f

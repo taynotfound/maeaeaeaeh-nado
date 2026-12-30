@@ -1,4 +1,4 @@
-# Mähnado
+# Määääh-Nado
 
 Ein Tornado verwüstet die Welt, Ort für Ort, und ist damit leider nicht allein. Natives Android-Spiel in Kotlin, ohne Engine und ohne Bild- oder Modelldateien: Stadt, Ziegen und Sturm sind 3D-Modelle, die der Code beim Start selbst baut (OpenGL ES 3).
 

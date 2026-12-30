@@ -109,7 +109,7 @@ class GameView(ctx: Context, private val game: Game) : FrameLayout(ctx), GLSurfa
     }
 
     private val overlay = object : View(ctx) {
-        init { contentDescription = "Mähnado, Spielfläche" }
+        init { contentDescription = "Määääh-Nado, Spielfläche" }
         override fun onDraw(c: Canvas) {
             lock.withLock { game.layout(width, height, insetTop, insetBottom); game.draw(c) }
             postInvalidateOnAnimation()
