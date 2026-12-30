@@ -73,7 +73,8 @@ internal fun Builder.troop() { cyl(0f, 0f, 6.2f, 5.6f, 26f, 32f, T, TINT1, 14); 
 internal fun Builder.spear() { bar(8f, 1f, 3f, 8f, 38f, 3f, .7f, WOOD); pyr(8f, 38f, 3f, 1.8f, .8f, 6f, STEEL); at(-6.6f, 13f, 4.4f) { m.ry(-.3f); disc(0f, 0f, 0f, 7f, T, TINT2); disc(0f, 0f, 1.2f, 2f, GOLD) } }
 internal fun Builder.club() { tube(floatArrayOf(7f, 8f, 4f, 1f, 9f, 18f, 6f, 1.6f, 10.6f, 28f, 8f, 3f), WOOD, seg = 7); for (k in 0..3) bar(10f, 22f + k * 2f, 7f, 10f + cos(k * 1.6f) * 5f, 23f + k * 2f, 7f + sin(k * 1.6f) * 5f, .5f, 0xF1EADB); lathe(floatArrayOf(6.4f, 5f, 5.4f, 14f, 3.4f, 18f), 10, 0xC98A4A); for (k in 0..5) ball(cos(k * 1.1f) * 5.4f, 9f + k % 3 * 2f, sin(k * 1.1f) * 5.4f, 1.1f, 1.1f, .8f, 0x5A3A26, seg = 5, rings = 4) }
 /** Moderne Gegenwehr: Bauhelm und Steinschleuder. */
-internal fun Builder.sling() { ball(0f, 26f, 0f, 6f, 4.6f, 6f, 0xFFC91F, seg = 12, rings = 7); cyl(0f, 1f, 7f, 7f, 25.6f, 26.4f, 0xFFC91F, seg = 14); bar(8f, 10f, 5f, 8f, 18f, 5f, .8f, WOOD); for (s in LR) bar(8f, 18f, 5f, 8f + s * 3f, 24f, 5f, .7f, WOOD); bar(5f, 24f, 5f, 8f, 21f, 1f, .3f, RED); bar(11f, 24f, 5f, 8f, 21f, 1f, .3f, RED); soft(0f, 13f, 3f, 4.4f, 1f, 1f, .5f, 0xFFF08A) }
+internal fun Builder.safety() { ball(0f, 26f, 0f, 6f, 4.6f, 6f, 0xFFC91F, seg = 12, rings = 7); cyl(0f, 1f, 7f, 7f, 25.6f, 26.4f, 0xFFC91F, seg = 14); soft(0f, 13f, 3f, 4.4f, 1f, 1f, .5f, 0xFFF08A) }
+internal fun Builder.sling() { bar(8f, 10f, 5f, 8f, 18f, 5f, .8f, WOOD); for (s in LR) bar(8f, 18f, 5f, 8f + s * 3f, 24f, 5f, .7f, WOOD); bar(5f, 24f, 5f, 8f, 21f, 1f, .3f, RED); bar(11f, 24f, 5f, 8f, 21f, 1f, .3f, RED) }
 
 // ---------------------------------------------------------------- Tiere
 

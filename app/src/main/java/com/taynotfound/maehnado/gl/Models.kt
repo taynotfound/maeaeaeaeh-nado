@@ -1,5 +1,6 @@
 package com.taynotfound.maehnado.gl
 
+import com.taynotfound.maehnado.Era
 import com.taynotfound.maehnado.Theme
 import com.taynotfound.maehnado.gl.Builder.Companion.LIGHT
 import com.taynotfound.maehnado.gl.Builder.Companion.OWN
@@ -27,6 +28,11 @@ enum class Model(val make: Builder.() -> Unit) {
 
     // ---------------------------------------------------------------- Menschen
     PERSON({ person(SKIN) }),
+    /** Einwohner: Rumpf mit Hemd und Hose, Kopf mit Haut und Haar, dazu Bein und Arm. Kleidung: gl/Folk.kt */
+    BODY({ soft(0f, 13f, 0f, 4.6f, 5.4f, 3.2f, 2.4f, W, TINT1); soft(0f, 8.2f, 0f, 4.2f, 1.6f, 3f, 1.4f, W, TINT2) }),
+    HEAD({ head(W, TINT1) }),
+    TROUSER({ soft(0f, -3.6f, 0f, 1.6f, 4f, 1.6f, 1.2f, W, TINT1); soft(0f, -7.2f, .9f, 1.8f, 1f, 2.7f, .9f, DARK) }),
+    SLEEVE({ soft(0f, -3f, 0f, 1.4f, 3.8f, 1.4f, 1.1f, W, TINT1); ball(0f, -7.2f, 0f, 1.6f, 1.6f, 1.6f, W, TINT2, 7, 5) }),
     DEVIL({
         person(0xD8402E.c)
         for (s in SIDES) tube(floatArrayOf(s * 3f, 27f, 0f, 1.3f, s * 4.8f, 31f, 0f, 1f, s * 4f, 34f, .6f, .3f), 0x3A2430.c, seg = 6)
@@ -132,7 +138,7 @@ enum class Model(val make: Builder.() -> Unit) {
     ARM({ soft(0f, -3f, 0f, 1.4f, 3.8f, 1.4f, 1.1f, W, TINT1); ball(0f, -7.2f, 0f, 1.6f, 1.6f, 1.6f, SKIN, seg = 7, rings = 5) }),
     KID({
         soft(0f, 8.6f, 0f, 3.8f, 3.8f, 2.8f, 2f, W, TINT1)
-        ball(0f, 17f, 0f, 6.2f, 6f, 5.8f, SKIN, seg = 14, rings = 10)
+        ball(0f, 17f, 0f, 6.2f, 6f, 5.8f, W, TINT2, 14, 10)
         ball(0f, 19f, -.3f, 6.4f, 4.6f, 6f, 0xD8222A.c, seg = 12, rings = 7); soft(0f, 19.2f, 5.6f, 3.6f, .5f, 2.4f, .4f, 0xFFC91F.c)
         for (s in SIDES) { ball(s * 2.2f, 16.6f, 5.2f, 1f, 1.3f, .7f, DARK, seg = 7, rings = 5); ball(s * 2.5f, 17.1f, 5.8f, .4f, .4f, .3f, 0xFFFFFF.c, seg = 5, rings = 3); ball(s * 3.8f, 14.6f, 4.3f, 1.2f, .8f, .6f, 0xFF9C8A.c, seg = 6, rings = 4) }
         ball(0f, 13.8f, 5f, 2f, 1.5f, .8f, 0x5A1420.c, seg = 9, rings = 5); box(-1f, 14.4f, 5.4f, 1f, 15f, 5.9f, 0xFFFFFF.c)
@@ -216,19 +222,6 @@ enum class Model(val make: Builder.() -> Unit) {
         door(-3f, 24f); window(-19f, 17f, 24f); window(17f, 17f, 24f); sideWindows(30f, 17f)
         box(14f, 40f, -14f, 23f, 60f, -5f, W, TINT1); box(13f, 60f, -15f, 24f, 63f, -4f, 0x5B5563.c); hedge(-20f, 27.5f, 9f); hedge(18f, 27.5f, 10f)
     }),
-    HOUSE_B({
-        walls(56f, 46f, 34f)
-        push(); m.ry(1.5708f); gable(-28f, 28f, 32f, 58f, 33f, W, TINT2); pop()
-        for (s in SIDES) quad(floatArrayOf(-28f, 34f, s * 22.8f, 28f, 34f, s * 22.8f, 0f, 56f, s * 22.8f), W, TINT1, 0f, 40f, 0f)
-        door(12f, 23f); window(-12f, 16f, 23f, 18f); at(0f, 0f, 0f) { window(0f, 42f, 22.8f, 9f) }; sideWindows(28f, 17f)
-        // Satellitenschuessel, wichtig
-        at(-24f, 47f, 12f) { m.rx(1f); m.rz(.4f); lathe(floatArrayOf(0f, 0f, 3.6f, .7f, 6.4f, 2.8f), 12, 0xE9EDEE.c) }; hedge(-14f, 26.5f, 12f)
-    }),
-    HOUSE_FLAT({
-        walls(58f, 46f, 34f); box(-30.5f, 33f, -24.5f, 30.5f, 39f, -21.5f, W, TINT1); box(-30.5f, 33f, 21.5f, 30.5f, 39f, 24.5f, W, TINT1); for (s in SIDES) box(s * 29f - 1.5f, 33f, -23f, s * 29f + 1.5f, 39f, 23f, W, TINT1)
-        box(-28f, 34f, -22f, 28f, 35f, 22f, W, TINT2); ball(-10f, 35f, -4f, 13f, 13f, 13f, W, TINT2, 14, 8); for (k in 0..3) at(-21f + k * 14f, 29f, 23f) { m.rx(1.57f); cyl(0f, 0f, 1.4f, 1.4f, 0f, 4f, 0x7A4E30.c, seg = 6) }
-        door(-3f, 23f); window(-19f, 17f, 23f); window(17f, 17f, 23f); sideWindows(29f, 17f); box(12f, 35f, -12f, 24f, 45f, -2f, W, TINT1)
-    }),
     STATION({
         for (x in floatArrayOf(-22f, 22f)) for (z in floatArrayOf(-14f, 14f)) cyl(x, z, 2f, 2f, 0f, 12f, 0x55525E.c, seg = 7)
         soft(0f, 23f, 0f, 31f, 12f, 22f, 6f, W, TINT2); box(-31.6f, 21f, -21f, 31.6f, 24f, 21f, W, TINT1)
@@ -258,19 +251,22 @@ enum class Model(val make: Builder.() -> Unit) {
     // ---------------------------------------------------------------- Zweites Ensemble (Cast.kt)
     LAMA({ lama() }), ALPACA({ alpaca() }), STICK({ stick() }), HAT_TOP({ hat(0) }), HAT_COWBOY({ hat(1) }), HAT_BOWLER({ hat(2) }),
     RAT({ rat() }), VIRUS({ virus() }), PILL({ pill() }), RICH({ rich() }), WOLF({ wolf() }), VAMP({ vamp() }), BAT({ bat() }),
-    TROOP({ troop() }), SPEAR({ spear() }), CLUB({ club() }), SLING({ sling() }),
+    TROOP({ troop() }), SPEAR({ spear() }), CLUB({ club() }), SLING({ sling() }), SAFETY({ safety() }),
     DOG({ dog() }), SHEEP({ sheep() }), PIG({ pig() }), HORSE({ horse() }), ELEPHANT({ elephant() }), LION({ lion() }), GIRAFFE({ giraffe() }),
     BASKET({ basket() }), FIRE_HAT({ fireHat() }),
     SUN_DISC({ sunDisc() }), BEARD({ beard() }), LAUREL({ laurel() }), BOLT({ bolt() }), WING_HELM({ wingHelm() }), HAMMER({ hammer() }), BEAK({ beak() }), FEATHERS({ feathers() }),
     GUILLOTINE({ guillotine() }), STAR({ star() }), SLEUTH({ sleuth() }), BULL_HORNS({ bullHorns() }), SCREEN({ screen() }), TUSKS({ tusks() }),
     DOOMLING({ doomling() }), GEAR_0({ doomGear(0) }), GEAR_1({ doomGear(1) }), GEAR_2({ doomGear(2) }), GEAR_3({ doomGear(3) }), GEAR_4({ doomGear(4) }), GEAR_5({ doomGear(5) }), GEAR_6({ doomGear(6) }), GEAR_7({ doomGear(7) }), GEAR_8({ doomGear(8) }), GEAR_9({ doomGear(9) }), GEAR_10({ doomGear(10) }),
     STALL_0({ stall(0) }), STALL_1({ stall(1) }), STALL_2({ stall(2) }), STALL_3({ stall(3) }), STALL_4({ stall(4) }), STALL_5({ stall(5) }), STALL_6({ stall(6) }), STALL_7({ stall(7) }), STALL_8({ stall(8) }),
-    BAGS({ bags() }), PALISADE({ palisade() }), FIELD({ field() }), TENT({ tent() }), HUT({ hut() }), LONGHOUSE({ longhouse() }), FACHWERK({ fachwerk() }), VILLA({ villa() }), SCAFFOLD({ scaffold() }), CART({ cart() }), BOULDER({ boulder() }), HOOP({ m.rx(1.5708f); torus(1f, .06f, W, TINT1, 32, 5) }),
+    BAGS({ bags() }), PALISADE({ palisade() }), FIELD({ field() }), TENT({ tent() }), HUT({ hut() }), VILLA({ villa() }), SCAFFOLD({ scaffold() }), CART({ cart() }), BOULDER({ boulder() }), HOOP({ m.rx(1.5708f); torus(1f, .06f, W, TINT1, 32, 5) }),
     /** Fluegelpaar des Schmetterlings, liegt in der x/z-Ebene. */
     MOTH_WING({ ball(6f, 0f, 3f, 6f, .4f, 5.4f, W, TINT1, 12, 5); ball(4.4f, 0f, -4.4f, 4.4f, .4f, 4f, W, TINT1, 10, 5); ball(6.4f, .4f, 3f, 2.4f, .3f, 2.2f, W, TINT2, 8, 4) }), FLOWER({ cyl(0f, 0f, .5f, .4f, 0f, 9f, 0x4E8A3C.c, seg = 5); for (k in 0..4) ball(cos(k * 1.257f) * 2.4f, 9.6f, sin(k * 1.257f) * 2.4f, 1.9f, .9f, 1.9f, W, TINT1, 7, 5); ball(0f, 10f, 0f, 1.5f, 1.1f, 1.5f, 0xFFC91F.c, seg = 7, rings = 5) }),
     GRAVE({ soft(0f, 1f, 5f, 7f, 1.6f, 9f, 1.4f, 0x7A9A5A.c); soft(0f, 9f, -4f, 6f, 9f, 1.8f, 1.6f, 0xB4AEA6.c); ball(0f, 17f, -4f, 6f, 5f, 1.8f, 0xB4AEA6.c, seg = 12, rings = 7); box(-3.4f, 11f, -2f, 3.4f, 12.2f, -1.6f, 0x6E6A78.c); box(-.7f, 7f, -2f, .7f, 15f, -1.6f, 0x6E6A78.c) }),
     /** Platzhalter: Die Szene laedt hier das Wahrzeichen des Orts hinein. */
     SIGHT({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
+    // Wie das Wahrzeichen: Platzhalter, die Szene laedt Haeuser und Kleidung je Ort
+    HOME_0({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), HOME_1({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FLATS({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), HIGHRISE({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
+    FIT_0({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_1({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_2({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_3({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_4({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_GUARD({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
 
     // ---------------------------------------------------------------- Munition
     TIRE({ torus(9.4f, 4.6f, 0x2B2A33.c, seg = 22, side = 9); for (k in 0..21) at(0f, 0f, 0f) { m.rz(k * .2856f); box(-1f, 13.2f, -3f, 1f, 14.6f, 3f, 0x1D1B26.c) }; at(0f, 0f, 0f) { m.rx(1.5708f); cyl(0f, 0f, 6.6f, 6.6f, -2.4f, 2.4f, 0xC9D2D6.c, seg = 14); cyl(0f, 0f, 2.4f, 2f, 2.4f, 4f, 0xD8222A.c, seg = 8); for (k in 0..4) ball(cos(k * 1.257f) * 4.4f, 2.5f, sin(k * 1.257f) * 4.4f, 1.2f, .7f, 1.2f, DARK, seg = 6, rings = 4) } }),
@@ -327,10 +323,13 @@ private val Int.c get() = this
 internal fun Builder.person(skin: Int) {
         soft(0f, 13f, 0f, 4.6f, 5.4f, 3.2f, 2.4f, W, TINT1)
         soft(0f, 8.2f, 0f, 4.2f, 1.6f, 3f, 1.4f, 0x2E3A55.c)
-        ball(0f, 23f, 0f, 5.4f, 5.6f, 5.1f, skin, seg = 14, rings = 10)
+        head(skin)
+}
+internal fun Builder.head(skin: Int, k: Float = OWN) {
+        ball(0f, 23f, 0f, 5.4f, 5.6f, 5.1f, skin, k, 14, 10)
         ball(0f, 25.2f, -.9f, 5.7f, 4.3f, 5.2f, W, TINT2, 12, 7)
-        for (s in SIDES) { ball(s * 2f, 23.4f, 4.5f, 1.35f, 1.6f, .8f, 0xFFFFFF.c, seg = 8, rings = 5); ball(s * 2f, 23.4f, 5.1f, .7f, .85f, .45f, DARK, seg = 6, rings = 4); ball(s * 5.3f, 22.8f, 0f, 1f, 1.4f, 1f, skin, seg = 6, rings = 4) }
-        ball(0f, 22f, 5.2f, .9f, .8f, .9f, 0xE59A72.c, seg = 6, rings = 4)
+        for (s in SIDES) { ball(s * 2f, 23.4f, 4.5f, 1.35f, 1.6f, .8f, 0xFFFFFF.c, seg = 8, rings = 5); ball(s * 2f, 23.4f, 5.1f, .7f, .85f, .45f, DARK, seg = 6, rings = 4); ball(s * 5.3f, 22.8f, 0f, 1f, 1.4f, 1f, skin, k, 6, 4) }
+        ball(0f, 22f, 5.2f, .9f, .8f, .9f, if (k == OWN) 0xE59A72.c else 0xE8D8D0.c, k, 6, 4)
 }
 internal fun Builder.walls(w: Float, d: Float, h: Float) { box(-w / 2, 3f, -d / 2, w / 2, h, d / 2, W, TINT1); box(-w / 2 - 1f, 0f, -d / 2 - 1f, w / 2 + 1f, 5f, d / 2 + 1f, 0x8D8790) }
 internal fun Builder.door(x: Float, z: Float) { box(x - 5.6f, 3f, z - .4f, x + 5.6f, 21f, z + .8f, 0xFFFFFF); box(x - 4.4f, 3f, z, x + 4.4f, 19.6f, z + 1.4f, W, TINT2); ball(x + 3f, 11f, z + 1.7f, .7f, .7f, .7f, 0xFFC91F, seg = 6, rings = 4); box(x - 6f, 0f, z, x + 6f, 3f, z + 5f, 0xB7B2BC) }
@@ -356,17 +355,19 @@ private fun Builder.fin(x: Float, y: Float, z: Float, h: Float, l: Float, back: 
 object Ground {
     private fun pond(th: Theme) = when (th) { Theme.ICE -> 0xE8FAFF; Theme.HOELLE -> 0xFF7A1F; Theme.SUESS -> 0x7A4526; Theme.MOND -> 0x6E6D79; Theme.MEER -> 0x2F7F96; else -> 0x5CC0E4 }
     const val LIFT = 3f
-    fun build(size: Float, cells: Int, cell: Float, street: Float, block: Float, parks: List<Triple<Float, Float, Boolean>>, th: Theme): Builder = Builder().apply {
+    fun build(size: Float, cells: Int, cell: Float, street: Float, block: Float, parks: List<Triple<Float, Float, Boolean>>, th: Theme, era: Era? = null): Builder = Builder().apply {
         fun mix(a: Int, b: Int, t: Float): Int { var o = 0; for (s in intArrayOf(16, 8, 0)) o = o or (((a shr s and 255) + ((b shr s and 255) - (a shr s and 255)) * t).toInt() shl s); return o }
-        val road = mix(th.street, 0x3A3846, .25f); val curb = mix(th.street, 0xFFFFFF, .55f)
+        // Vor 1888 gibt es weder Asphalt noch Laternen, vor den Autos keine Mittelstreifen
+        val dirt = era?.wired == false; val lines = era?.cars != false
+        val road = if (dirt) mix(mix(th.ground, 0xB98A5A, .55f), 0x6A4A30, .25f) else mix(th.street, 0x3A3846, .25f); val curb = if (dirt) mix(th.ground, 0xA8947A, .5f) else mix(th.street, 0xFFFFFF, .55f)
         box(-14f, -26f, -14f, size + 14f, -.4f, size + 14f, mix(th.ground, 0x2A2418, .15f)); box(-14f, -80f, -14f, size + 14f, -26f, size + 14f, 0x7A5238); box(-14f, -130f, -14f, size + 14f, -80f, size + 14f, 0x5B3C2C)
         for (k in 0 until (size / 46f).toInt()) { val x = k * 46f; soft(x, -26f, size + 12f, 25f, 12f + k * 7 % 9, 5f, 4f, mix(th.ground, 0x2A2418, .15f)); ball(x + 13f, -62f - k * 13 % 40, size + 12f, 9f + k % 4 * 3f, 7f, 5f, 0x8D8790, seg = 8, rings = 6) }
         quad(floatArrayOf(0f, 0f, 0f, size, 0f, 0f, size, 0f, size, 0f, 0f, size), road, OWN, 0f, -9f, 0f)
         fun flat(x0: Float, z0: Float, x1: Float, z1: Float, y: Float, c: Int) = quad(floatArrayOf(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1), c, OWN, x0, y - 9f, z0)
         for (n in 0..cells) {
             val mid = n * cell + street / 2
-            for (q in 0 until cells) { val s = q * cell + street; var a = s + 22f; while (a < s + block - 34f) { flat(mid - 1.5f, a, mid + 1.5f, a + 16f, .35f, 0xF4EEDF); flat(a, mid - 1.5f, a + 16f, mid + 1.5f, .35f, 0xF4EEDF); a += 34f } }
-            for (q in 0..cells) for (k in 0..5) { val o = q * cell + 7f + k * 9f; val y = n * cell; if (n > 0) { flat(o, y - 14f, o + 5f, y - 2f, .35f, 0xF4EEDF); flat(y - 14f, o, y - 2f, o + 5f, .35f, 0xF4EEDF) } }
+            if (lines) for (q in 0 until cells) { val s = q * cell + street; var a = s + 22f; while (a < s + block - 34f) { flat(mid - 1.5f, a, mid + 1.5f, a + 16f, .35f, 0xF4EEDF); flat(a, mid - 1.5f, a + 16f, mid + 1.5f, .35f, 0xF4EEDF); a += 34f } }
+            if (lines) for (q in 0..cells) for (k in 0..5) { val o = q * cell + 7f + k * 9f; val y = n * cell; if (n > 0) { flat(o, y - 14f, o + 5f, y - 2f, .35f, 0xF4EEDF); flat(y - 14f, o, y - 2f, o + 5f, .35f, 0xF4EEDF) } }
         }
         parks.forEachIndexed { idx, (x, z, park) ->
             val g = if (park) th.patch else th.ground
@@ -381,7 +382,7 @@ object Ground {
                 }
             }
             if (park) { at(x + block * .5f, LIFT + .1f, z + block * .52f) { m.s(1f, 1f, .56f); cyl(0f, 0f, 68f, 66f, 0f, 1.4f, 0xE9DDBB, seg = 26); cyl(0f, 0f, 62f, 62f, 1.4f, 1.8f, pond(th), seg = 26); cyl(-14f, -12f, 30f, 30f, 1.8f, 2f, mix(pond(th), 0xFFFFFF, .3f), seg = 20) } }
-            for (k in 0..3) at(x + (if (k % 2 == 0) -3f else block + 3f), 2f, z + (if (k < 2) 20f else block - 20f)) { with(Model.LAMP) { make() } }
+            for (k in 0..3) at(x + (if (k % 2 == 0) -3f else block + 3f), 2f, z + (if (k < 2) 20f else block - 20f)) { if (!dirt) with(Model.LAMP) { make() } else if (era != Era.STEINZEIT && k % 3 == 0) { cyl(0f, 0f, 1f, .8f, 0f, 17f, 0x6A4630, seg = 6); cyl(0f, 0f, 1.6f, 2.4f, 17f, 20f, 0x3A3036, seg = 7); cyl(0f, 0f, 1.8f, 0f, 20f, 26f, 0xFFA51F, LIGHT, 6) } }
         }
     }
 }

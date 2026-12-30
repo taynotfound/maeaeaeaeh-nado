@@ -83,7 +83,8 @@ class Builder {
     }
 
     /** Kasten mit runden Kanten, Mitte (cx,cy,cz), halbe Kanten h, Radius r. */
-    fun soft(cx: Float, cy: Float, cz: Float, hx: Float, hy: Float, hz: Float, r: Float, col: Int, kind: Float = OWN) {
+    fun soft(cx: Float, cy: Float, cz: Float, hx: Float, hy: Float, hz: Float, round: Float, col: Int, kind: Float = OWN) {
+        val r = minOf(round, minOf(hx, hy, hz) * .98f)
         val h = floatArrayOf(hx, hy, hz)
         val p = FloatArray(3); val q = FloatArray(3)
         fun point(axis: Int, sg: Float, u: Int, w: Int) {

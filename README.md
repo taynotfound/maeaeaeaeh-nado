@@ -22,6 +22,7 @@ Eine Bilderbuchgeschichte zum Umblättern erzählt, wie ein Alpaka mit Stockhorn
 - Jede Region hat ihren eigenen **Weltuntergang**. Erst ein verzerrtes Gruselvideo, dann stellen sich die Anführer vor: sehr niedlich, sehr beunruhigend. Hat er begonnen, gibt es ohne Absage keinen Sieg.
 - Jede Stadt hat echte **Wahrzeichen**. Ein Stadtrat baut im Hintergrund Straßendienste, löscht Brände und zieht Ruinen wieder hoch. Moderne Städte haben Zoo und Rummel, alte haben Ställe und Vieh.
 - Menschen wehren sich mit allem, was die Epoche hergibt.
+- Jede Gegend und jede Epoche baut und kleidet sich anders: Zechenhaus und Grubenhelm in Bottrop, Hanok und Hanbok in Seoul, Insula und Toga im alten Rom, Platte und Vokuhila in Berlin 1989.
 
 ## Rivalen
 
@@ -112,6 +113,7 @@ Zwei Bots spielen in den Tests die ganze Kampagne durch und prüfen so die Balan
 | `SelfUpdate.kt` | Selbstaktualisierung |
 | `Jokes.kt` | Sprüche, Schlagzeilen, Ziegenwünsche |
 | `gl/Models.kt`, `gl/Cast.kt`, `gl/Sights.kt` | 3D-Modelle, Figuren, Wahrzeichen |
+| `Culture.kt`, `gl/Homes.kt`, `gl/Folk.kt` | Bauweise und Kleidung je Gegend und Epoche |
 | `gl/Scene.kt` | Kamera, Animation, Schatten, Schlussbilder |
 | `gl/Shaders.kt`, `gl/Geo.kt`, `gl/Gl.kt` | Shader, Geometrie-Baukasten, OpenGL-Schicht |
 | `Art.kt` | Gezeichnete Symbole und Schrift |

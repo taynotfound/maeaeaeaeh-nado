@@ -30,7 +30,8 @@ class Level(val index: Int, val city: City, val region: Region, val continent: C
     val key get() = if (dlc == null) nr else 1000 + dlc.ordinal * 100 + nr
     /** Alte Staedte haben Stallungen, moderne Zoo oder Jahrmarkt. */
     val old get() = era?.old ?: (sight in OLD)
-    val style get() = era?.style ?: Style.NEU
+    /** Bauweise und Kleidung. */
+    val culture by lazy { Culture.of(this) }
     private companion object { val OLD = setOf(Sight.SCHANZE, Sight.GOLDDACH, Sight.CUSCO, Sight.LUXOR, Sight.WEINGUT, Sight.BRAN, Sight.HAMELN, Sight.TELEGRAF, Sight.SALOON) }
 }
 

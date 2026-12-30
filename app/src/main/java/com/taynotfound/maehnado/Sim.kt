@@ -136,7 +136,7 @@ class FloatText { var text = ""; var x = 0f; var y = 0f; var life = 0f; var colo
 enum class Junk { PLANK, ROOF, CAR, TREE, PERSON, KID, SITTER, SOFA, WASHER, GNOME, GRILL }
 
 /** Zeug, das sichtbar im Trichter kreist. */
-class Orbiter { var type = Junk.PLANK; var ang = 0f; var h = 0f; var life = 0f; var color = 0; var spin = 0f }
+class Orbiter { var type = Junk.PLANK; var variant = -1; var ang = 0f; var h = 0f; var life = 0f; var color = 0; var spin = 0f }
 
 class Mark(val x: Float, val y: Float, val w: Float, val d: Float, val color: Int, val puddle: Boolean)
 /** Sprechblase, haengt an einer Figur. */
@@ -151,7 +151,7 @@ class Debut(val title: String, val line: String, val color: Int, val x: Float, v
 class Ring(val x: Float, val y: Float, val r: Float) { var age = 0f }
 
 /** Kleinkram und Leute auf dem Weg in den Trichter. Nur Optik. */
-class Sucked(val x: Float, val y: Float, val type: Junk, val color: Int) { var age = 0f }
+class Sucked(val x: Float, val y: Float, val type: Junk, val color: Int, val variant: Int = -1) { var age = 0f }
 
 class Bolt(val x: Float, val y: Float, val seed: Int) { var age = 0f }
 
@@ -626,7 +626,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
         if (!th.alive) collapse(th, by)
     }
 
-    private fun wall(th: Thing) = level.region.theme.walls[th.variant % level.region.theme.walls.size]
+    private fun wall(th: Thing) = level.culture.walls[th.variant % level.culture.walls.size]
 
     internal fun kill(from: Side, n: Int) {
         val by = if (ally(from)) Side.STURM else from
@@ -726,7 +726,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
         scrap += if (a.frozen > 0f) 2 else 1
         if (a.sick > 0f) { if (has(Tech.SCHNUPFEN)) breathe(2f) else if (frenzy <= 0f) { puste -= .8f; say("SCHNIEF", x, y - r * 3f, Side.SEUCHE.color, false) } }
         breathe(if (has(Tech.PANDEMIE)) 1.2f else .6f)
-        suck(a.x, a.y, Junk.PERSON, shirt(a.variant))
+        suck(a.x, a.y, Junk.PERSON, shirt(a.variant), a.variant)
     }
 
     /** Was ein uebergelaufener Filmschurke fuer dich tut. */
@@ -769,7 +769,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
             else -> { news(if (th.kind == Kind.LANDMARK) News.LANDMARK else News.HOUSE, th.kind == Kind.LANDMARK)
                 if (th.variant % 9 == 1) fx.sound(Sfx.DUCK, .6f, rnd(.8f, 1.3f)) else if (th.variant % 11 == 2) fx.sound(Sfx.BELL, .5f, rnd(.8f, 1.2f))
                 suck(th.x - 14f, th.y, Junk.entries[Junk.SOFA.ordinal + th.variant % 4], WHITE)
-                suck(th.x, th.y - th.h, Junk.ROOF, level.region.theme.roofs[th.variant % 3]); suck(th.x, th.y, Junk.PLANK, wall(th)); suck(th.x + th.w * .3f, th.y - th.h * .5f, Junk.PLANK, wall(th)) }
+                suck(th.x, th.y - th.h, Junk.ROOF, level.culture.roofs[th.variant % 3]); suck(th.x, th.y, Junk.PLANK, wall(th)); suck(th.x + th.w * .3f, th.y - th.h * .5f, Junk.PLANK, wall(th)) }
         }
         val n = when (th.kind) { Kind.LANDMARK -> 40; Kind.TOWER -> 20; Kind.BLOCK -> 14; Kind.HOUSE -> 9; else -> 4 }
         repeat(n) {
@@ -1146,8 +1146,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
         actors.removeAll { it.gone }
     }
 
-    fun shirt(v: Int) = SHIRTS[v % SHIRTS.size]
-    private val SHIRTS = intArrayOf(0xFFD8222A.toInt(), 0xFF2F6E8E.toInt(), 0xFFE8832A.toInt(), 0xFF6C4A8C.toInt(), 0xFF2E8B63.toInt(), 0xFFF2EFE8.toInt())
+    fun shirt(v: Int) = level.culture.shirt(v)
 
     private fun stroll(a: Actor, sp: Float) {
         a.timer = rnd(1f, 3f)
@@ -1308,15 +1307,15 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
         f.text = t; f.x = px; f.y = if (busy) py - 46f else py; f.life = 1.3f; f.color = c; f.big = big
     }
 
-    private fun suck(px: Float, py: Float, t: Junk, c: Int) {
+    private fun suck(px: Float, py: Float, t: Junk, c: Int, v: Int = -1) {
         if (hero != null) { if (hypot(px - x, py - y) < 200f) repeat(3) { bit(Bit.CHUNK, px, py, 14f, c, 4f) }; return }
-        if (hypot(px - x, py - y) < 260f && sucked.size < 40) sucked += Sucked(px, py, t, c)
-        orbiter(t, c)
+        if (hypot(px - x, py - y) < 260f && sucked.size < 40) sucked += Sucked(px, py, t, c, v)
+        orbiter(t, c, v)
     }
 
-    private fun orbiter(t: Junk, c: Int) {
+    private fun orbiter(t: Junk, c: Int, v: Int = -1) {
         val o = orbit[oi++ % orbit.size]
-        o.type = t; o.ang = rnd(0f, 6.28f); o.h = rnd(.15f, 1f); o.life = rnd(3f, 6f); o.color = c; o.spin = rnd(0f, 360f)
+        o.type = t; o.variant = v; o.ang = rnd(0f, 6.28f); o.h = rnd(.15f, 1f); o.life = rnd(3f, 6f); o.color = c; o.spin = rnd(0f, 360f)
     }
 
     internal fun bit(t: Bit, px: Float, py: Float, pz: Float, c: Int, s: Float) {
