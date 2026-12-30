@@ -10,8 +10,8 @@ android {
         applicationId = "com.taynotfound.maehnado"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "5.1"
+        versionCode = 7
+        versionName = "6.0"
     }
     buildTypes {
         release {

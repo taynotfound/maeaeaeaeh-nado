@@ -252,21 +252,25 @@ enum class Model(val make: Builder.() -> Unit) {
     }),
 
     // ---------------------------------------------------------------- Wahrzeichen
-    TV_TOWER({
-        cyl(0f, 0f, 34f, 26f, 0f, 9f, 0x8D8790.c, seg = 18); lathe(floatArrayOf(17f, 8f, 11f, 40f, 8f, 90f, 7f, 132f), 16, 0xE9E4DC.c); ball(0f, 138f, 0f, 33f, 19f, 33f, W, TINT2, 22, 10); cyl(0f, 0f, 33.6f, 33.6f, 136f, 142f, 0xFFE28A.c, LIGHT, 22)
-        cyl(0f, 0f, 9f, 6f, 154f, 172f, 0xE9E4DC.c, seg = 12); for (k in 0..4) cyl(0f, 0f, 3.6f - k * .5f, 3.1f - k * .5f, 172f + k * 11f, 183f + k * 11f, if (k % 2 == 0) 0xD8222A.c else 0xFFFFFF.c, seg = 9)
-    }),
     WHEEL_STAND({ for (z in floatArrayOf(-13f, 13f)) for (s in SIDES) tube(floatArrayOf(s * 46f, 0f, z, 3.6f, 0f, 92f, z * .5f, 3f), 0xE9EDEE.c, seg = 8); soft(0f, 4f, 0f, 58f, 4f, 24f, 2f, 0x6E6A78.c) }),
     WHEEL({ for (z in floatArrayOf(-7f, 7f)) at(0f, 0f, z) { torus(78f, 2.4f, 0xFFC91F.c, seg = 36, side = 6); torus(62f, 1.4f, 0xD8222A.c, seg = 32, side = 5) }; for (k in 0..11) at(0f, 0f, 0f) { m.rz(k * PI.toFloat() / 6); box(-.9f, 0f, -6f, .9f, 78f, -5f, 0xE9EDEE.c); box(-.9f, 0f, 5f, .9f, 78f, 6f, 0xE9EDEE.c); ball(0f, 70f, 7.6f, 2f, 2f, 2f, 0xFFF3B8.c, LIGHT, 6, 4) }; at(0f, 0f, 0f) { m.rx(1.5708f); cyl(0f, 0f, 9f, 9f, -11f, 11f, 0xD8222A.c, seg = 14) } }),
     GONDOLA({ soft(0f, -11f, 0f, 9f, 6f, 8f, 3f, W, TINT1); cyl(0f, 0f, 10.4f, 3f, -3f, 1.4f, 0xFFFFFF.c, seg = 12); soft(0f, -9f, 7.6f, 6.4f, 2.6f, .8f, .6f, GLASS) }),
-    DOME({
-        for (k in 0..2) box(-66f + k * 4f, k * 4f, -46f + k * 3f, 66f - k * 4f, 4f + k * 4f, 48f - k * 4f, 0xD9D2C5.c); box(-52f, 12f, -38f, 52f, 58f, 22f, 0xF1EADB.c)
-        for (k in 0 until 8) { cyl(-49f + k * 14f, 32f, 3.8f, 3.2f, 14f, 55f, 0xFFFFFF.c, seg = 10); box(-54f + k * 14f, 12f, 27f, -44f + k * 14f, 15f, 37f, 0xFFFFFF.c) }
-        box(-56f, 55f, -40f, 56f, 62f, 38f, 0xE6DDCB.c); quad(floatArrayOf(-56f, 62f, 37f, 56f, 62f, 37f, 0f, 82f, 37f), 0xE6DDCB.c, OWN, 0f, 60f, 0f); for (s in SIDES) quad(floatArrayOf(s * 57f, 62f, 38f, 0f, 83f, 38f, 0f, 83f, -20f, s * 57f, 62f, -20f), W, TINT2, 0f, 30f, 0f)
-        cyl(0f, -8f, 34f, 34f, 62f, 84f, 0xF1EADB.c, seg = 22); for (k in 0..11) at(0f, 0f, -8f) { m.ry(k * PI.toFloat() / 6); box(-3f, 66f, 33.4f, 3f, 80f, 34.8f, 0x3B4A58.c) }
-        at(0f, 84f, -8f) { lathe(FloatArray(18) { val w = (it / 2) / 8f * 1.45f; if (it % 2 == 0) cos(w) * 35f else sin(w) * 38f }, 22, W, TINT2); cyl(0f, 0f, 5f, 4f, 36f, 48f, 0xFFFFFF.c, seg = 10); ball(0f, 52f, 0f, 4.4f, 5f, 4.4f, 0xFFC91F.c, seg = 10, rings = 7) }
-    }),
-    PEDESTAL({ soft(0f, 6f, 0f, 56f, 6f, 40f, 2f, 0xA7A1AC.c); soft(0f, 22f, 0f, 44f, 12f, 30f, 2f, 0xD9D4CF.c); box(-26f, 16f, 29.6f, 26f, 29f, 31.2f, 0xFFC91F.c); soft(0f, 35f, 0f, 48f, 3f, 34f, 2f, 0xEDE8E2.c) }),
+    // ---------------------------------------------------------------- Zweites Ensemble (Cast.kt)
+    LAMA({ lama() }), ALPACA({ alpaca() }), STICK({ stick() }), HAT_TOP({ hat(0) }), HAT_COWBOY({ hat(1) }), HAT_BOWLER({ hat(2) }),
+    RAT({ rat() }), VIRUS({ virus() }), PILL({ pill() }), RICH({ rich() }), WOLF({ wolf() }), VAMP({ vamp() }), BAT({ bat() }),
+    TROOP({ troop() }), SPEAR({ spear() }), CLUB({ club() }), SLING({ sling() }),
+    DOG({ dog() }), SHEEP({ sheep() }), PIG({ pig() }), HORSE({ horse() }), ELEPHANT({ elephant() }), LION({ lion() }), GIRAFFE({ giraffe() }),
+    BASKET({ basket() }), FIRE_HAT({ fireHat() }),
+    SUN_DISC({ sunDisc() }), BEARD({ beard() }), LAUREL({ laurel() }), BOLT({ bolt() }), WING_HELM({ wingHelm() }), HAMMER({ hammer() }), BEAK({ beak() }), FEATHERS({ feathers() }),
+    GUILLOTINE({ guillotine() }), STAR({ star() }), SLEUTH({ sleuth() }), BULL_HORNS({ bullHorns() }), SCREEN({ screen() }), TUSKS({ tusks() }),
+    DOOMLING({ doomling() }), GEAR_0({ doomGear(0) }), GEAR_1({ doomGear(1) }), GEAR_2({ doomGear(2) }), GEAR_3({ doomGear(3) }), GEAR_4({ doomGear(4) }), GEAR_5({ doomGear(5) }), GEAR_6({ doomGear(6) }), GEAR_7({ doomGear(7) }), GEAR_8({ doomGear(8) }), GEAR_9({ doomGear(9) }), GEAR_10({ doomGear(10) }),
+    STALL_0({ stall(0) }), STALL_1({ stall(1) }), STALL_2({ stall(2) }), STALL_3({ stall(3) }), STALL_4({ stall(4) }), STALL_5({ stall(5) }), STALL_6({ stall(6) }), STALL_7({ stall(7) }), STALL_8({ stall(8) }),
+    BAGS({ bags() }), PALISADE({ palisade() }), FIELD({ field() }), TENT({ tent() }), HUT({ hut() }), LONGHOUSE({ longhouse() }), FACHWERK({ fachwerk() }), VILLA({ villa() }), SCAFFOLD({ scaffold() }), CART({ cart() }), BOULDER({ boulder() }), HOOP({ m.rx(1.5708f); torus(1f, .06f, W, TINT1, 32, 5) }),
+    /** Fluegelpaar des Schmetterlings, liegt in der x/z-Ebene. */
+    MOTH_WING({ ball(6f, 0f, 3f, 6f, .4f, 5.4f, W, TINT1, 12, 5); ball(4.4f, 0f, -4.4f, 4.4f, .4f, 4f, W, TINT1, 10, 5); ball(6.4f, .4f, 3f, 2.4f, .3f, 2.2f, W, TINT2, 8, 4) }), FLOWER({ cyl(0f, 0f, .5f, .4f, 0f, 9f, 0x4E8A3C.c, seg = 5); for (k in 0..4) ball(cos(k * 1.257f) * 2.4f, 9.6f, sin(k * 1.257f) * 2.4f, 1.9f, .9f, 1.9f, W, TINT1, 7, 5); ball(0f, 10f, 0f, 1.5f, 1.1f, 1.5f, 0xFFC91F.c, seg = 7, rings = 5) }),
+    GRAVE({ soft(0f, 1f, 5f, 7f, 1.6f, 9f, 1.4f, 0x7A9A5A.c); soft(0f, 9f, -4f, 6f, 9f, 1.8f, 1.6f, 0xB4AEA6.c); ball(0f, 17f, -4f, 6f, 5f, 1.8f, 0xB4AEA6.c, seg = 12, rings = 7); box(-3.4f, 11f, -2f, 3.4f, 12.2f, -1.6f, 0x6E6A78.c); box(-.7f, 7f, -2f, .7f, 15f, -1.6f, 0x6E6A78.c) }),
+    /** Platzhalter: Die Szene laedt hier das Wahrzeichen des Orts hinein. */
+    SIGHT({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
 
     // ---------------------------------------------------------------- Munition
     TIRE({ torus(9.4f, 4.6f, 0x2B2A33.c, seg = 22, side = 9); for (k in 0..21) at(0f, 0f, 0f) { m.rz(k * .2856f); box(-1f, 13.2f, -3f, 1f, 14.6f, 3f, 0x1D1B26.c) }; at(0f, 0f, 0f) { m.rx(1.5708f); cyl(0f, 0f, 6.6f, 6.6f, -2.4f, 2.4f, 0xC9D2D6.c, seg = 14); cyl(0f, 0f, 2.4f, 2f, 2.4f, 4f, 0xD8222A.c, seg = 8); for (k in 0..4) ball(cos(k * 1.257f) * 4.4f, 2.5f, sin(k * 1.257f) * 4.4f, 1.2f, .7f, 1.2f, DARK, seg = 6, rings = 4) } }),
@@ -320,7 +324,7 @@ private const val GLASS = 0x35556B
 private val SIDES = floatArrayOf(-1f, 1f)
 private val Int.c get() = this
 
-private fun Builder.person(skin: Int) {
+internal fun Builder.person(skin: Int) {
         soft(0f, 13f, 0f, 4.6f, 5.4f, 3.2f, 2.4f, W, TINT1)
         soft(0f, 8.2f, 0f, 4.2f, 1.6f, 3f, 1.4f, 0x2E3A55.c)
         ball(0f, 23f, 0f, 5.4f, 5.6f, 5.1f, skin, seg = 14, rings = 10)
@@ -328,13 +332,13 @@ private fun Builder.person(skin: Int) {
         for (s in SIDES) { ball(s * 2f, 23.4f, 4.5f, 1.35f, 1.6f, .8f, 0xFFFFFF.c, seg = 8, rings = 5); ball(s * 2f, 23.4f, 5.1f, .7f, .85f, .45f, DARK, seg = 6, rings = 4); ball(s * 5.3f, 22.8f, 0f, 1f, 1.4f, 1f, skin, seg = 6, rings = 4) }
         ball(0f, 22f, 5.2f, .9f, .8f, .9f, 0xE59A72.c, seg = 6, rings = 4)
 }
-private fun Builder.walls(w: Float, d: Float, h: Float) { box(-w / 2, 3f, -d / 2, w / 2, h, d / 2, W, TINT1); box(-w / 2 - 1f, 0f, -d / 2 - 1f, w / 2 + 1f, 5f, d / 2 + 1f, 0x8D8790) }
-private fun Builder.door(x: Float, z: Float) { box(x - 5.6f, 3f, z - .4f, x + 5.6f, 21f, z + .8f, 0xFFFFFF); box(x - 4.4f, 3f, z, x + 4.4f, 19.6f, z + 1.4f, W, TINT2); ball(x + 3f, 11f, z + 1.7f, .7f, .7f, .7f, 0xFFC91F, seg = 6, rings = 4); box(x - 6f, 0f, z, x + 6f, 3f, z + 5f, 0xB7B2BC) }
-private fun Builder.window(x: Float, y: Float, z: Float, w: Float = 13f, h: Float = 11f, lit: Boolean = false) {
+internal fun Builder.walls(w: Float, d: Float, h: Float) { box(-w / 2, 3f, -d / 2, w / 2, h, d / 2, W, TINT1); box(-w / 2 - 1f, 0f, -d / 2 - 1f, w / 2 + 1f, 5f, d / 2 + 1f, 0x8D8790) }
+internal fun Builder.door(x: Float, z: Float) { box(x - 5.6f, 3f, z - .4f, x + 5.6f, 21f, z + .8f, 0xFFFFFF); box(x - 4.4f, 3f, z, x + 4.4f, 19.6f, z + 1.4f, W, TINT2); ball(x + 3f, 11f, z + 1.7f, .7f, .7f, .7f, 0xFFC91F, seg = 6, rings = 4); box(x - 6f, 0f, z, x + 6f, 3f, z + 5f, 0xB7B2BC) }
+internal fun Builder.window(x: Float, y: Float, z: Float, w: Float = 13f, h: Float = 11f, lit: Boolean = false) {
     box(x - w / 2 - 1.3f, y - h / 2 - 1.3f, z - .4f, x + w / 2 + 1.3f, y + h / 2 + 1.3f, z + .9f, 0xFFFFFF); box(x - w / 2, y - h / 2, z, x + w / 2, y + h / 2, z + 1.3f, if (lit) 0xFFE28A else GLASS, if (lit) LIGHT else OWN)
     box(x - .5f, y - h / 2, z, x + .5f, y + h / 2, z + 1.8f, 0xFFFFFF); box(x - w / 2 - 2f, y - h / 2 - 2.6f, z - .4f, x + w / 2 + 2f, y - h / 2 - 1.2f, z + 2.6f, 0xEDE8E2)
 }
-private fun Builder.sideWindows(x: Float, y: Float) { for (s in SIDES) for (z in floatArrayOf(-11f, 10f)) pane(s * x, y, z, s) }
+internal fun Builder.sideWindows(x: Float, y: Float) { for (s in SIDES) for (z in floatArrayOf(-11f, 10f)) pane(s * x, y, z, s) }
 private fun Builder.pane(x: Float, y: Float, z: Float, s: Float) { box(x - .6f, y - 6.4f, z - 5.6f, x + .6f + s * .3f, y + 6.4f, z + 5.6f, 0xFFFFFF); box(x - .9f, y - 5.2f, z - 4.4f, x + .9f + s * .3f, y + 5.2f, z + 4.4f, GLASS) }
 private fun Builder.balcony(x: Float, y: Float, z: Float) { box(x - 5f, y - 6f, z, x + 5f, y + 6f, z + .8f, GLASS); box(x - 7f, y - 7.6f, z, x + 7f, y - 6f, z + 8f, 0xEDE8E2); box(x - 7f, y - 6f, z + 7f, x + 7f, y - .6f, z + 8f, W, TINT2); for (k in 0..1) ball(x - 3f + k * 6f, y + .8f, z + 7.4f, 2f, 1.8f, 1.4f, if (k == 0) 0xE8455A else 0x5E9A45, seg = 7, rings = 5) }
 private fun Builder.flatRoof(w: Float, d: Float, h: Float) { box(-w / 2 - 2f, h - 1f, -d / 2 - 2f, w / 2 + 2f, h + 2f, d / 2 + 2f, W, TINT2); val x = w / 2 + 2f; val z = d / 2 + 2f; box(-x, h + 2f, z - 3f, x, h + 5.4f, z, W, TINT2); box(-x, h + 2f, -z, x, h + 5.4f, -z + 3f, W, TINT2); for (s in SIDES) box(s * (x - 1.5f) - 1.5f, h + 2f, -z, s * (x - 1.5f) + 1.5f, h + 5.4f, z, W, TINT2) }

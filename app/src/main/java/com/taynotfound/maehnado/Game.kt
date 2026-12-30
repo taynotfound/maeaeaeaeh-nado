@@ -40,6 +40,8 @@ interface Store {
     fun learn(t: Tech)
     fun film(f: Film): Boolean
     fun addFilm(f: Film)
+    /** Vorgeschichte schon gesehen. */
+    var story: Boolean
 }
 
 /** Zustand der Selbstaktualisierung, von aussen gesetzt. */
@@ -59,7 +61,7 @@ interface Speaker : Fx {
     fun applySettings()
 }
 
-enum class Screen { TITLE, MAP, SHOP, PLAY, LAB, FILMS }
+enum class Screen { TITLE, MAP, SHOP, PLAY, LAB, FILMS, STORY, DLC, STOPS }
 
 /** Zustand, Eingabe und Bild. Laeuft komplett im Render-Thread. Einheiten: 400 breit, Hoehe je nach Geraet. */
 class Game(private val art: Art, private val store: Store, private val out: Speaker, private val updater: Updater? = null) {
@@ -71,7 +73,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
     private class Hit(val l: Float, val t: Float, val r: Float, val b: Float, val act: () -> Unit)
 
-    var screen = Screen.TITLE; private set
+    var screen = if (store.story) Screen.TITLE else Screen.STORY; private set
     var sim: Sim? = null; private set
     private var h = 800f
     private var top = 0f
@@ -110,6 +112,13 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     private var poked = 0f; private var pokes = 0; private val splash = (System.nanoTime() / 1000 % 97).toInt()
 
     private val rf = RectF()
+    private val cinema = Cinema(art, out)
+    /** Laufende Vorstellung oder Untergangsvideo; solange steht die Stadt still. */
+    var show: Debut? = null; private set
+    private var showT = 0f
+    private var page = 0; private var pageT = 0f; private var turnT = -1f
+    private var pack = Dlc.EPOCHEN
+    private var vel = 0f
 
     init { continent = min(World.continents.size - 1, store.unlocked / World.PER_CONTINENT) }
 
@@ -125,14 +134,16 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         if (!held) return
         curX = px / scale - wrap; curY = py / scale
         if (hypot(curX - downX, curY - downY) > 10f) dragged = true
-        if ((screen == Screen.SHOP || screen == Screen.FILMS) && dragged) scroll -= curY - lastY
+        if (rolls() && dragged) { scroll -= curY - lastY; vel = vel * .5f + (lastY - curY) * 30f }
         lastY = curY
         if (playing()) steer()
     }
 
+    private fun rolls() = screen == Screen.SHOP || screen == Screen.FILMS || screen == Screen.DLC || screen == Screen.STOPS
+
     fun up() {
         if (!held) return
-        held = false
+        held = false; if (!dragged) vel = 0f
         sim?.let { it.jx = 0f; it.jy = 0f }
         if (screen == Screen.MAP && dragged && abs(curX - downX) > 50f) { flip(if (curX < downX) 1 else -1); return }
         if (dragged && !(playing())) { if (hypot(curX - downX, curY - downY) > 24f) return }
@@ -142,7 +153,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
     fun cancel() { held = false; sim?.let { it.jx = 0f; it.jy = 0f } }
 
-    private fun playing() = screen == Screen.PLAY && !paused && sim?.phase == Phase.RUN && sim?.offer == null
+    private fun playing() = screen == Screen.PLAY && !paused && sim?.phase == Phase.RUN && sim?.offer == null && show == null
 
     private fun steer() {
         val s = sim ?: return
@@ -162,6 +173,9 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             Screen.MAP -> go(Screen.TITLE)
             Screen.SHOP -> go(shopFrom)
             Screen.LAB, Screen.FILMS -> closeLab()
+            Screen.STORY -> endStory()
+            Screen.DLC -> go(Screen.TITLE)
+            Screen.STOPS -> { scroll = 0f; go(Screen.DLC) }
             Screen.PLAY -> if (sim?.phase == Phase.RUN) paused = !paused else leave()
         }
         return true
@@ -169,19 +183,32 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
     fun suspendPlay() { cancel(); if (sim?.phase == Phase.RUN) paused = true }
 
-    private fun go(s: Screen) { screen = s; hits.clear(); out.mood(if (s == Screen.PLAY) 2 else 1) }
-    private fun leave() { out.stop(Sfx.FLY); out.stop(Sfx.GOAT_LAUGH); sim = null; continent = min(World.continents.size - 1, store.unlocked / World.PER_CONTINENT); go(Screen.MAP) }
+    private fun go(s: Screen) { screen = s; vel = 0f; hits.clear(); out.mood(if (s == Screen.PLAY) 2 else if (s == Screen.STORY) 0 else 1) }
+    private fun leave() { out.stop(Sfx.FLY); out.stop(Sfx.GOAT_LAUGH); val d = sim?.level?.dlc; sim = null; show = null; continent = min(World.continents.size - 1, store.unlocked / World.PER_CONTINENT); if (d != null) { pack = d; scroll = 0f; go(Screen.STOPS) } else go(Screen.MAP) }
     private fun flip(d: Int) { val n = continent + d; if (n in World.continents.indices) { continent = n; slide = d * W } }
     private fun lab(from: Screen) { labFrom = from; pickTech = null; go(Screen.LAB) }
     private fun closeLab() { val f = labFrom; go(f); if (f == Screen.PLAY) paused = true }
-    private fun shop() { shopFrom = Screen.MAP; scroll = 0f; if (sim != null) leave(); go(Screen.SHOP) }
+    private fun shop() { shopFrom = Screen.MAP; if (sim != null) leave(); scroll = 0f; go(Screen.SHOP) }
 
-    fun play(index: Int) {
+    fun tell() { page = 0; pageT = 0f; turnT = -1f; go(Screen.STORY); out.sound(Sfx.FLIP) }
+    private fun endStory() { store.story = true; out.stop(Sfx.MUSICBOX); go(Screen.TITLE) }
+    private fun leaf() { if (page < Story.pages.size) { if (turnT < 0f && pageT > .35f) { turnT = 0f; out.sound(Sfx.FLIP) } } else if (pageT > Story.ASK + 1.2f) endStory() }
+    /** Zwischensequenz abbrechen. */
+    fun skip() { show = null; showT = 0f; out.stop(Sfx.CREEP); out.stop(Sfx.MUSICBOX) }
+
+    /** Wie weit man in einem DLC ist. */
+    private fun reached(d: Dlc) = d.levels.indexOfFirst { store.medals(it.key) and 1 == 0 }.let { if (it < 0) d.levels.size else it }
+
+    fun play(index: Int) = play(World.levels[index])
+
+    fun play(level: Level) {
         out.stop(Sfx.FLY); out.stop(Sfx.GOAT_LAUGH)
-        val lv = IntArray(Up.entries.size) { store.level(Up.entries[it]) }
-        sim = Sim(World.levels[index], lv, out, index * 977 + (System.nanoTime() / 1000 % 9999).toInt(), Tech.entries.filter { store.tech(it) }.toSet(), Film.entries.filter { store.film(it) }.toSet())
+        val hero = level.hero != null
+        val lv = if (hero) heroGear(level) else IntArray(Up.entries.size) { store.level(Up.entries[it]) }
+        sim = Sim(level, lv, out, level.key * 977 + (System.nanoTime() / 1000 % 9999).toInt(), if (hero) emptySet() else Tech.entries.filter { store.tech(it) }.toSet(), if (hero) emptySet() else Film.entries.filter { store.film(it) }.toSet())
+        show = null; showT = 0f
         paused = false; endT = 0f; fired = 0; gain = 0; gotDna = 0; newFilms = 0; offerT = 0f; wild = false; shownScrap = 0f
-        out.world(when (World.levels[index].region.theme) { Theme.MEER -> .82f; Theme.MOND -> .7f; Theme.HOELLE -> 1.15f; Theme.SUESS -> 1.3f; else -> 1f }, index / World.PER_CONTINENT % 2)
+        out.world(when (level.region.theme) { Theme.MEER -> .82f; Theme.MOND -> .7f; Theme.HOELLE -> 1.15f; Theme.SUESS -> 1.3f; else -> 1f }, level.nr / World.PER_CONTINENT % 2)
         go(Screen.PLAY)
         out.sound(Sfx.SLIDE, .6f)
     }
@@ -191,12 +218,21 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     fun update(dt: Float) {
         t += dt
         slide -= slide * min(1f, dt * 12f)
+        if (rolls() && !held) { scroll += vel * dt; vel -= vel * min(1f, dt * 2.6f) }
         denied = max(0f, denied - dt); poked = max(0f, poked - dt)
         stepDt = 0f
         val s = sim
+        if (screen == Screen.STORY) { story(dt); return }
         if (screen != Screen.PLAY || s == null) { stepDt = dt; attract(dt); return }
         if (paused) return
         if (s.offer != null) { offerT += dt; return }
+        if (show == null && s.phase == Phase.RUN) while (show == null && s.debuts.isNotEmpty()) { show = s.debuts.removeFirst().takeIf { it.who?.gone != true }; showT = 0f; if (show != null) { held = false; s.jx = 0f; s.jy = 0f; out.mood(if (show!!.doom != null) 0 else 2) } }
+        show?.let { b ->
+            val old = showT; showT += dt; cinema.hear(b, old, showT)
+            if (showT >= Timing.length(b)) skip()
+            if (show == null) out.mood(if (wild) 3 else 2)
+            return
+        }
         val was = s.phase
         val slowed = s.slow > 0f
         s.slow = max(0f, s.slow - dt)
@@ -223,6 +259,13 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         }
     }
 
+    private fun story(dt: Float) {
+        if (demo == null) attract(dt)
+        val old = pageT; pageT += dt
+        if (page < Story.pages.size) { cinema.hearPage(page, old, pageT); if (pageT > (if (page == 1) 8f else 6.4f)) leaf() } else cinema.hearStory(old, pageT)
+        if (turnT >= 0f) { val was = turnT; turnT += dt; if (was < Story.TURN / 2 && turnT >= Story.TURN / 2) { page++; pageT = 0f }; if (turnT >= Story.TURN) turnT = -1f }
+    }
+
     /** Hinter den Menues spielt der Sturm mit sich selbst. */
     private fun attract(dt: Float) {
         var d = demo
@@ -242,27 +285,32 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     /** Was der 3D-Renderer als naechstes zeigen soll. */
     fun shoot(): Shoot? {
         val s = if (screen == Screen.PLAY) sim else null
-        if (s != null) return Shoot(s, t, stepDt, false, endT, h, 0f)
-        return demo?.let { Shoot(it, t, stepDt, true, 0f, h, 0f) }
+        if (s != null) return Shoot(s, t, stepDt, false, endT, h, 0f, reel())
+        return demo?.let { Shoot(it, t, stepDt, true, 0f, h, 0f, if (screen == Screen.STORY) Reel(Cut.STORY, pageT, page) else null) }
+    }
+    private fun reel(): Reel? = show?.let { b ->
+        val d = b.doom ?: return@let Reel(Cut.DEBUT, showT, debut = b)
+        val e = Timing.horror(d); if (showT < e) Reel(Cut.HORROR, showT, debut = b) else Reel(Cut.CHIEFS, showT - e, debut = b)
     }
 
     private inline fun cue(n: Int, at: Float, f: () -> Unit) { if (fired == n && endT >= at) { fired++; f() } }
 
     private fun finish(s: Sim) {
         out.mood(0)
-        val idx = s.level.index
-        firstWin = s.phase == Phase.WON && idx == store.unlocked
+        val idx = s.level.index; val key = s.level.key
+        firstWin = s.phase == Phase.WON && if (s.level.dlc == null) key == store.unlocked else store.medals(key) and 1 == 0
         gain = if (firstWin) s.scrap else s.scrap / 2
         newMedals = 0
         if (s.phase == Phase.WON) {
             allMedals = 1 or (if (s.bestCombo >= s.chainGoal) 2 else 0) or (if (s.wishNow >= s.wishGoal) 4 else 0)
-            newMedals = allMedals and store.medals(idx).inv()
-            store.setMedals(idx, store.medals(idx) or allMedals)
+            newMedals = allMedals and store.medals(key).inv()
+            store.setMedals(key, store.medals(key) or allMedals)
             gain += Integer.bitCount(newMedals and 6) * (30 + idx * 8)
+            if (s.doomed) gain += 40 + idx * 6
             val d = (if (firstWin) 6 else 2) + idx / 12 + Integer.bitCount(newMedals and 6) * 2; store.dna += d; gotDna += d
         }
         store.coins += gain
-        if (firstWin) store.unlocked = idx + 1
+        if (firstWin && s.level.dlc == null) store.unlocked = key + 1
     }
 
     // ---------------------------------------------------------------- Bild
@@ -286,6 +334,9 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             Screen.PLAY -> play(c)
             Screen.LAB -> labScreen(c)
             Screen.FILMS -> filmScreen(c)
+            Screen.STORY -> storyScreen(c)
+            Screen.DLC -> dlcScreen(c)
+            Screen.STOPS -> stopScreen(c)
         }
         c.restore()
     }
@@ -344,11 +395,13 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.text(c, if (poked > 0f) "»" + Jokes.poke[pokes % Jokes.poke.size] + "«" else Jokes.splash[(splash + (t / 7f).toInt()) % Jokes.splash.size], 200f, ty + 40f, 22f, WHITE, art.sign, Paint.Align.CENTER, 360f, 5f)
         val by = h - bottom - 92f
         // Den Sturm darf man anstupsen
-        hit(40f, h * .3f, 360f, by - 64f) { pokes++; poked = 2.4f; out.sound(intArrayOf(Sfx.BURP.ordinal, Sfx.FART.ordinal, Sfx.BOING.ordinal, Sfx.DUCK.ordinal, Sfx.SHEEP.ordinal, Sfx.MOO.ordinal)[pokes % 6].let { Sfx.entries[it] }, 1f, .85f + pokes % 5 * .1f); out.buzz(20) }
+        hit(40f, h * .3f, 360f, by - 124f) { pokes++; poked = 2.4f; out.sound(intArrayOf(Sfx.BURP.ordinal, Sfx.FART.ordinal, Sfx.BOING.ordinal, Sfx.DUCK.ordinal, Sfx.SHEEP.ordinal, Sfx.MOO.ordinal)[pokes % 6].let { Sfx.entries[it] }, 1f, .85f + pokes % 5 * .1f); out.buzz(20) }
         button(c, 78f, by, 322f, by + 62f, if (store.unlocked == 0) "Aufwirbeln" else "Weiterwirbeln", YELLOW, INK, 32f) { go(Screen.MAP) }
         speakerButton(c, 338f, top + 12f)
         buzzButton(c, 282f, top + 12f)
-        updater?.let { u -> if (u.line.isNotEmpty()) { if (u.ready) button(c, 78f, by - 58f, 322f, by - 16f, u.line, GREEN, WHITE, 21f) { u.act() } else art.text(c, u.line, 200f, by - 20f, 18f, WHITE, art.sign, Paint.Align.CENTER, 340f, 4f) } }
+        button(c, 78f, by - 60f, 194f, by - 14f, "DLCs", VIOLET, WHITE, 24f) { scroll = 0f; go(Screen.DLC) }
+        button(c, 206f, by - 60f, 322f, by - 14f, "Es war einmal", WHITE, INK, 21f) { tell() }
+        updater?.let { u -> if (u.line.isNotEmpty()) { if (u.ready) button(c, 78f, by - 118f, 322f, by - 76f, u.line, GREEN, WHITE, 21f) { u.act() } else art.text(c, u.line, 200f, by - 78f, 18f, WHITE, art.sign, Paint.Align.CENTER, 340f, 4f) } }
     }
 
     private fun wallet(c: Canvas, x: Float, y: Float, col: Int = WHITE) {
@@ -366,6 +419,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         val cont = World.continents[continent]
         val base = continent * World.PER_CONTINENT
         wallet(c, 20f, top + 36f)
+        button(c, 150f, top + 14f, 270f, top + 56f, "DLCs", VIOLET, WHITE, 23f) { scroll = 0f; go(Screen.DLC) }
         speakerButton(c, 338f, top + 12f)
 
         c.save()
@@ -415,6 +469,60 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         val new = Tech.entries.any { why(it) == null }
         button(c, 140f, by, 260f, by + 54f, "Forschung", if (new) VIOLET else WHITE, if (new) WHITE else INK, 22f) { lab(Screen.MAP) }
         button(c, 266f, by, 386f, by + 54f, "Filme " + Film.entries.count { store.film(it) } + "/" + Film.entries.size, WHITE, INK, 22f) { labFrom = Screen.MAP; scroll = 0f; go(Screen.FILMS) }
+    }
+
+    private fun storyScreen(c: Canvas) {
+        cinema.frame(-wrap, W + wrap, h, top, bottom)
+        if (page < Story.pages.size) cinema.page(c, page, pageT) else cinema.film(c, pageT)
+        if (turnT >= 0f) cinema.turn(c, turnT / Story.TURN)
+        hit(-wrap, 0f, W + wrap, h) { leaf() }
+        if (page < Story.pages.size || pageT < Story.ASK) button(c, 268f, top + 12f, 386f, top + 50f, "Überspringen", WHITE, INK, 19f) { endStory() }
+        else if (pageT > Story.ASK + 1.6f) button(c, 78f, h - bottom - 130f, 322f, h - bottom - 68f, "Ja. Aufwirbeln!", YELLOW, INK, 30f) { endStory() }
+    }
+
+    /** Kopfzeile ueber einer Liste, die darunter rollt. */
+    private fun list(c: Canvas, title: String, rows: Int, ch: Float, back: () -> Unit, row: (Int, Float) -> Unit) {
+        veil(c, .62f); val head = top + 66f
+        scroll = scroll.coerceIn(0f, max(0f, rows * ch + 24f - (h - head - bottom)))
+        c.save(); c.clipRect(-wrap, head, W + wrap, h)
+        for (n in 0 until rows) { val y = head + 12f + n * ch - scroll; if (y < h && y + ch > head) row(n, y) }
+        c.restore(); hit(-wrap, 0f, W + wrap, head) {}
+        art.rect(c, -wrap, 0f, W + wrap, head, VIOLET); art.rect(c, -wrap, head - 3f, W + wrap, head, INK); arrow(c, 34f, top + 34f, -1, WHITE)
+        art.text(c, title, 62f, top + 44f, 30f, WHITE, max = 326f); hit(0f, top, 70f, head) { back() }
+    }
+
+    private fun badge(c: Canvas, x: Float, y: Float, r: Float, o: Side) {
+        art.oval(c, x, y, r + 3f, r + 3f, INK); art.oval(c, x, y, r, r, o.color); val w = WHITE; val k = r / 20f
+        fun eye(q: Float, py: Float = -3f, z: Float = 5f) { art.oval(c, x + q * k, y + py * k, z * k, z * k, w); art.oval(c, x + q * k, y + py * k, z * k * .45f, z * k * .45f, INK) }
+        eye(-7f); eye(7f)
+        when (o) {
+            Side.VAMPIR -> { for (q in intArrayOf(-1, 1)) art.seg(c, x + q * 4f * k, y + 6f * k, x + q * 4f * k, y + 13f * k, w, 3.4f * k); art.seg(c, x - 8f * k, y + 6f * k, x + 8f * k, y + 6f * k, INK, 2.4f * k) }
+            Side.ZIEGE, Side.KRIEG -> { for (q in intArrayOf(-1, 1)) art.seg(c, x + q * 9f * k, y - 14f * k, x + q * 17f * k, y - 26f * k, INK, 5f * k); art.seg(c, x - 6f * k, y + 9f * k, x + 6f * k, y + 9f * k, INK, 3f * k) }
+            Side.WERWOLF, Side.RATTEN, Side.HOERNCHEN -> { for (q in intArrayOf(-1, 1)) art.oval(c, x + q * 13f * k, y - 17f * k, 6f * k, 7f * k, INK); for (q in intArrayOf(-1, 1)) art.rect(c, x + q * 2.6f * k - 2f * k, y + 7f * k, x + q * 2.6f * k + 2f * k, y + 14f * k, w) }
+            Side.REICHE -> { art.rect(c, x - 11f * k, y - 34f * k, x + 11f * k, y - 17f * k, INK); art.rect(c, x - 17f * k, y - 19f * k, x + 17f * k, y - 15f * k, INK); art.ovalLine(c, x + 7f * k, y - 3f * k, 8f * k, 8f * k, YELLOW, 2f * k) }
+            Side.LAMAS -> { art.rect(c, x - 19f * k, y - 17f * k, x + 19f * k, y - 13f * k, INK); art.oval(c, x, y - 18f * k, 10f * k, 8f * k, INK); art.oval(c, x, y + 9f * k, 6f * k, 4f * k, INK) }
+            else -> { art.line.color = INK; art.line.strokeWidth = 3f * k; rf.set(x - 9f * k, y - 2f * k, x + 9f * k, y + 12f * k); c.drawArc(rf, 10f, 160f, false, art.line) }
+        }
+    }
+
+    private fun dlcScreen(c: Canvas) = list(c, "DLCs. Kosten nix.", Dlc.entries.size, 104f, { go(Screen.TITLE) }) { n, y ->
+        val d = Dlc.entries[n]; val got = reached(d); val all = d.levels.size; val o = d.levels.first().hero?.side ?: d.side
+        art.plate(c, 12f, y, 388f, y + 94f, WHITE, INK, 11f); badge(c, 58f, y + 50f, 25f, o)
+        art.text(c, d.title, 104f, y + 34f, 26f, INK, max = 274f); art.para(c, d.blurb, 104f, y + 54f, 17f, 0xFF45424F.toInt(), 214f, 17.5f)
+        art.text(c, if (got == all) "Durch!" else "$got/$all", 376f, y + 78f, 23f, if (got == all) GREEN else VIOLET, align = Paint.Align.RIGHT)
+        hit(12f, y, 388f, y + 94f) { pack = d; scroll = 0f; go(Screen.STOPS) }
+    }
+
+    private fun stopScreen(c: Canvas) { val got = reached(pack)
+        list(c, pack.title, pack.levels.size, 88f, { scroll = 0f; go(Screen.DLC) }) { n, y ->
+            val q = pack.levels[n]; val open = n <= got; val g = if (n == got) (sin(t * 4f) * .5f + .5f) * 2.5f else 0f
+            art.plate(c, 14f - g, y - g, 386f + g, y + 78f + g, if (open) YELLOW else 0xFFB4BBB6.toInt(), INK, 10f)
+            q.hero?.let { badge(c, 50f, y + 42f, 18f, it.side) } ?: art.text(c, q.era?.year?.substringBefore(' ') ?: "", 50f, y + 40f, 24f, INK, art.sign, Paint.Align.CENTER, 58f)
+            if (q.era != null) art.text(c, q.era.year.substringAfter(' ', if (q.era.ordinal > 3) "" else "n. Chr."), 50f, y + 58f, 15f, INK, art.sign, Paint.Align.CENTER, 58f)
+            art.text(c, q.city.name, 90f, y + 34f, 27f, INK, max = 210f); art.para(c, if (open) q.hero?.let { "Du bist: " + it.name1 } ?: q.region.note else "Noch zu. Erst " + pack.levels[n - 1].city.name + ".", 90f, y + 53f, 16.5f, 0xFF45424F.toInt(), 284f, 17f)
+            if (n < got || store.medals(q.key) != 0) for (k in 0..2) art.medal(c, 324f + k * 20f, y + 25f, 9f, store.medals(q.key) shr k and 1 == 1)
+            hit(14f, y, 386f, y + 78f) { if (open) play(q) else out.sound(Sfx.NOPE) }
+        }
     }
 
     private fun shopScreen(c: Canvas) {
@@ -534,7 +642,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         val head = top + 66f; val ch = 92f; val content = Film.entries.size * (ch + 8f) + 20f
         scroll = scroll.coerceIn(0f, max(0f, content - (h - head - bottom)))
         c.save(); c.clipRect(-wrap, head, W + wrap, h)
-        Film.entries.forEachIndexed { n, f ->
+        Film.entries.sortedBy { !store.film(it) }.forEachIndexed { n, f ->
             val y = head + 10f + n * (ch + 8f) - scroll; if (y > h || y + ch < head) return@forEachIndexed
             val got = store.film(f)
             art.plate(c, 10f, y, 390f, y + ch, if (got) 0xFFF4EFE2.toInt() else 0xFF8D86A0.toInt(), INK, 8f)
@@ -555,6 +663,14 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
     private fun play(c: Canvas) {
         val s = sim ?: return
+        cinema.frame(-wrap, W + wrap, h, top, bottom)
+        show?.let { b ->
+            val d = b.doom
+            if (d == null) cinema.debut(c, b, showT, t) else { val e = Timing.horror(d); if (showT < e) cinema.horror(c, d, showT, t) else cinema.chiefs(c, d, showT - e, t, cam) }
+            if (showT > .25f) hit(-wrap, 0f, W + wrap, h) { skip() }
+            if (paused) pauseBox(c) else if (showT > .8f) art.text(c, "Tippen: weiter", 388f, h - bottom - 14f, 17f, alpha(WHITE, .7f), align = Paint.Align.RIGHT)
+            return
+        }
         world(c, s)
         hud(c, s)
         when {
@@ -582,11 +698,28 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             art.text(c, f.text, px.coerceIn(if (f.big) min(half + 48f, 200f) else half, W - half), py, size, alpha(f.color, min(1f, f.life * 3f)), art.loud, Paint.Align.CENTER, 330f, if (f.life > .3f) 6f else 0f)
         }
         for (b in s.bubbles) bubble(c, b)
+        rant(c, s)
+    }
+
+    /** Der Sturm hat eine Meinung zur Konkurrenz. */
+    private fun rant(c: Canvas, s: Sim) {
+        if (s.shout.isEmpty() || s.shoutAge > 2.6f) return
+        val u = min(1f, s.shoutAge * 8f) * min(1f, (2.6f - s.shoutAge) * 7f).coerceAtLeast(0f); if (u < .05f) return
+        if (!spot(s.x, s.r * 3.7f, s.y)) return
+        val tx = px.coerceIn(90f, 310f); val ty = py.coerceIn(top + 330f, h - 240f); val ls = split(s.shout.uppercase()); val w = min(330f, ls.maxOf { art.width(it, 25f, art.loud) } + 44f); val hh = ls.size * 28f + 26f
+        val cx = tx.coerceIn(w / 2 + 12f, 388f - w / 2); val b = ty - 26f; val shiver = sin(t * 60f) * 1.6f * max(0f, 1f - s.shoutAge)
+        c.save(); c.scale(u * (1f + .3f * (1f - u)), u * (1f + .3f * (1f - u)), tx, ty); c.translate(shiver, 0f)
+        // Zackenrand: hier wird geschimpft
+        for (pass in 0..1) { val e = if (pass == 0) 4f else 0f; tail.rewind(); val n = 26
+            for (k in 0 until n) { val a = k * 6.2832f / n; val z = if (k % 2 == 0) 1.16f else .98f; val qx = cx + cos(a) * (w / 2 * 1.12f * z + e); val qy = b - hh / 2 + sin(a) * (hh / 2 * 1.4f * z + e); if (k == 0) tail.moveTo(qx, qy) else tail.lineTo(qx, qy) }
+            tail.close(); art.fill.color = if (pass == 0) INK else 0xFFE9DCFF.toInt(); c.drawPath(tail, art.fill) }
+        ls.forEachIndexed { k, l -> art.text(c, l, cx, b - hh + 32f + k * 28f, 25f, 0xFF5A1E9A.toInt(), art.loud, Paint.Align.CENTER, w - 30f) }
+        c.restore()
     }
 
     private fun bubble(c: Canvas, b: Bubble) {
         val a = b.who
-        val tall = when (a.who) { Who.TRUCK -> 58f; Who.GOAT -> 46f; Who.SITTER -> 40f; Who.KID -> 34f; Who.BOSS -> 150f; Who.SCHURKE -> 92f; Who.DAEMON -> 88f; else -> 36f }
+        val tall = when (a.who) { Who.TRUCK -> 58f; Who.GOAT -> 46f; Who.SITTER -> 40f; Who.KID -> 34f; Who.BOSS -> 150f; Who.SCHURKE -> 92f; Who.DAEMON -> 88f; Who.DOOM -> 170f; Who.LAMA -> 58f + max(0, a.loot) * 3f; Who.TORNADO -> 150f; else -> 36f }
         if (!spot(a.x, tall, a.y)) return
         val tx = px; val ty = py
         val pop = min(1f, b.age * 9f).let { it * (1f + .35f * (1f - it)) } * min(1f, (2.4f - b.age) * 7f).coerceAtLeast(0f)
@@ -663,14 +796,14 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.round(c, 10f, y, 334f, y + 26f, 8f, INK)
         val w = 319f * (s.puste / s.maxPuste).coerceIn(0f, 1f)
         if (w > 4f) art.round(c, 12.5f, y + 2.5f, 12.5f + w, y + 23.5f, 6f, if (low && (t * 6).toInt() % 2 == 0) WHITE else if (low) RED else 0xFF7CC8EA.toInt())
-        art.text(c, "Puste", 20f, y + 20f, 19f, WHITE, outline = 4f)
+        art.text(c, s.level.hero?.energy ?: "Puste", 20f, y + 20f, 19f, WHITE, outline = 4f)
         // Verwuestung
         val y2 = y + 32f
         art.round(c, 10f, y2, 334f, y2 + 26f, 8f, INK)
         // Wer hat wie viele? Jede Seite in ihrer Farbe
         var sx = 12.5f; val per = 319f / (s.population * s.target).coerceAtLeast(1f)
         c.save(); c.clipRect(12.5f, y2 + 2.5f, 331.5f, y2 + 23.5f)
-        for (o in Side.entries) { val q = s.kills[o.ordinal] * per; if (q > 0f) art.rect(c, sx, y2 + 2.5f, sx + q, y2 + 23.5f, o.color); sx += q }
+        for (o in Side.entries) { val q = s.kills[o.ordinal] * per; if (q > 0f) art.rect(c, sx, y2 + 2.5f, sx + q, y2 + 23.5f, if (o == Side.STURM) s.level.hero?.side?.color ?: o.color else o.color); sx += q }
         c.restore()
         for (k in 1..3) { val px = 12.5f + 319f * Sim.STAGES[k]; art.rect(c, px - 1f, y2 + 3f, px + 1f, y2 + 23f, if (s.stage > k) INK else WHITE) }
         val foe = s.rival
@@ -680,7 +813,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.round(c, 10f, y2 + 32f, 334f, y2 + 52f, 7f, INK)
         val rw = 320f * if (s.frenzy > 0f) s.frenzy / 6f else s.rage
         if (rw > 5f) art.round(c, 12f, y2 + 34f, 12f + rw, y2 + 50f, 5f, if (s.frenzy > 0f && (t * 10).toInt() % 2 == 0) WHITE else if (s.rage > .8f) 0xFFC98BFF.toInt() else VIOLET)
-        art.text(c, "Mählstrom", 20f, y2 + 47.5f, 16f, WHITE, outline = 4f)
+        art.text(c, s.level.hero?.fury ?: "Mählstrom", 20f, y2 + 47.5f, 16f, WHITE, outline = 4f)
         // Ziegenwunsch
         val done = s.wishNow >= s.wishGoal
         art.round(c, 10f, y2 + 58f, 226f, y2 + 86f, 9f, INK); art.round(c, 12f, y2 + 60f, 224f, y2 + 84f, 7f, if (done) GREEN else 0xFFF4EFE2.toInt())
@@ -713,24 +846,33 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             art.text(c, if (u == Up.KINDER) "${s.lv[u.ordinal]}  (${s.kids} an Bord)" else "${s.lv[u.ordinal]}", 52f, iy2 + 7f, 18f, WHITE, outline = 4f)
             iy2 += step
         }
+        s.hero?.let { q ->
+            val hy = y2 + 114f; val z = if (q.load < .06f) 5f else 0f
+            art.oval(c, 34f, hy, 25f + z, 25f + z, INK); badge(c, 34f, hy, 15f + z, q.who.side)
+            art.line.color = YELLOW; art.line.strokeWidth = 4f; rf.set(12f - z, hy - 22f - z, 56f + z, hy + 22f + z); c.drawArc(rf, -90f, 360f * q.load, false, art.line)
+            art.text(c, q.who.special.trimEnd('!').lowercase().replaceFirstChar { it.uppercase() }, 66f, hy + 7f, 19f, WHITE, outline = 4f)
+            if (q.who == Hero.LAMA) art.text(c, if (q.seen > 0f) "Detlef guckt! Ganz normal tun!" else "${q.hats} Hüte", 14f, hy + 48f, 20f, if (q.seen > 0f && (t * 6).toInt() % 2 == 0) RED else YELLOW, outline = 5f)
+        }
         s.event?.let { e -> if (e.length > 3f) {
             art.round(c, 232f, y2 + 58f, 334f, y2 + 86f, 9f, INK); art.round(c, 234f, y2 + 60f, 234f + 98f * (s.eventLeft / max(e.length, s.eventLeft)).coerceIn(.12f, 1f), y2 + 84f, 7f, VIOLET)
             art.text(c, e.title.trimEnd('!').lowercase().replaceFirstChar { it.uppercase() }, 283f, y2 + 78f, 17f, WHITE, art.sign, Paint.Align.CENTER, 90f, 4f)
         } }
-        if (s.time > 3.6f) utilities(c, s, y2 + 170f)
+        if (s.time > 3.6f && s.level.era?.wired != false) utilities(c, s, y2 + 170f)
         bossBar(c, s)
         // Ortsschild zum Einstieg
         val intro = min(1f, min(s.time * 4f, (3.6f - s.time) * 4f))
         if (intro > 0f) {
             val iy = y2 + 96f - (1f - intro) * 330f
-            art.plate(c, 50f, iy, 350f, iy + 138f, YELLOW, INK, 10f)
+            val era = s.level.era; val hero = s.level.hero
+            art.plate(c, 50f, iy, 350f, iy + 162f, YELLOW, INK, 10f)
+            art.text(c, if (era != null) era.twist else if (hero != null) "Du bist " + hero.name1 else "Im Rathaus: " + s.council.mayor, 200f, iy + 145f, 18f, 0xFF5A1E9A.toInt(), art.sign, Paint.Align.CENTER, 284f)
             art.text(c, "Heimvorteil: " + (if (s.out.lead == Side.SEUCHE) s.out.disease else s.out.lead.title), 200f, iy + 121f, 18f, INK, art.sign, Paint.Align.CENTER, 280f)
             art.text(c, s.level.city.name, 200f, iy + 44f, 38f, INK, art.sign, Paint.Align.CENTER, 270f)
             art.text(c, s.level.city.joke, 200f, iy + 73f, 19f, INK, art.sign, Paint.Align.CENTER, 274f)
             art.text(c, "Ziegenwunsch: " + s.wish.text.format(s.wishGoal) + ". " + s.wish.why, 200f, iy + 98f, 17f, RED, art.sign, Paint.Align.CENTER, 280f)
         }
         // Worum es geht, steht in den ersten beiden Orten dabei
-        if (s.level.index < 2 && s.time > 3.8f && s.time < 9f) { art.text(c, "Hol mehr Menschen als", 200f, y2 + 120f, 27f, WHITE, art.sign, Paint.Align.CENTER, 300f, 6f); art.text(c, s.out.lead.title + " und Kollegen!", 200f, y2 + 150f, 27f, YELLOW, art.sign, Paint.Align.CENTER, 300f, 6f) }
+        if (s.level.key < 2 && s.time > 3.8f && s.time < 9f) { art.text(c, "Hol mehr Menschen als", 200f, y2 + 120f, 27f, WHITE, art.sign, Paint.Align.CENTER, 300f, 6f); art.text(c, s.out.lead.title + " und Kollegen!", 200f, y2 + 150f, 27f, YELLOW, art.sign, Paint.Align.CENTER, 300f, 6f) }
         // Daumenknueppel
         if (held && dragged && !paused) {
             art.ovalLine(c, downX, downY, 46f, 46f, alpha(WHITE, .6f), 4f)
@@ -752,16 +894,22 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     }
 
     private fun bossBar(c: Canvas, s: Sim) {
-        val b = s.boss ?: return; val who = s.level.boss ?: return
-        val y = h - bottom - 96f
+        val b = s.boss; val who = s.level.boss
+        if (b != null && who != null) rage(c, s, b, who.title, b.hp / s.bossMax, RED, h - bottom - 96f)
+        val a = s.apocalypse; val l = a?.lead
+        if (s.progress >= s.target && (b != null || l != null)) art.text(c, if (b != null) "Erst den da unten wegpusten!" else "Erst den Weltuntergang absagen!", 200f, h - bottom - (if (b != null && l != null) 186f else 132f), 24f, if ((t * 3).toInt() % 2 == 0) YELLOW else WHITE, art.sign, Paint.Align.CENTER, 330f, 6f)
+        if (a != null && l != null && !a.over) rage(c, s, l, a.doom.title, l.hp / a.max, a.doom.col, h - bottom - if (b != null) 150f else 96f)
+    }
+
+    private fun rage(c: Canvas, s: Sim, b: Actor, title: String, hp: Float, col: Int, y: Float) {
         art.round(c, 40f, y, 360f, y + 24f, 8f, INK)
-        val w = 315f * (b.hp / s.bossMax).coerceIn(0f, 1f); if (w > 5f) art.round(c, 42.5f, y + 2.5f, 42.5f + w, y + 21.5f, 6f, RED)
-        art.text(c, who.title, 200f, y - 6f, 22f, WHITE, art.sign, Paint.Align.CENTER, 320f, 5f)
+        val w = 315f * hp.coerceIn(0f, 1f); if (w > 5f) art.round(c, 42.5f, y + 2.5f, 42.5f + w, y + 21.5f, 6f, col)
+        art.text(c, title, 200f, y - 6f, 22f, WHITE, art.sign, Paint.Align.CENTER, 320f, 5f)
         // Pfeil, wenn er ausserhalb des Bildes schmollt
         if (spot(b.x, 60f, b.y) && px in 10f..390f && py in top + 60f..h - 60f) return
         val a = kotlin.math.atan2(b.y - s.y, b.x - s.x); val ax = 200f + cos(a) * 150f; val ay = h * .5f + sin(a) * min(230f, h * .3f)
         c.save(); c.translate(ax, ay); c.rotate(Math.toDegrees(a.toDouble()).toFloat()); val k = 1f + .15f * sin(t * 10f); c.scale(k, k)
-        art.seg(c, -14f, 0f, 12f, 0f, INK, 13f); art.seg(c, 12f, 0f, 0f, -12f, INK, 13f); art.seg(c, 12f, 0f, 0f, 12f, INK, 13f); art.seg(c, -14f, 0f, 12f, 0f, RED, 7f); art.seg(c, 12f, 0f, 0f, -12f, RED, 7f); art.seg(c, 12f, 0f, 0f, 12f, RED, 7f); c.restore()
+        for ((q, z) in arrayOf(INK to 13f, col to 7f)) { art.seg(c, -14f, 0f, 12f, 0f, q, z); art.seg(c, 12f, 0f, 0f, -12f, q, z); art.seg(c, 12f, 0f, 0f, 12f, q, z) }; c.restore()
     }
 
     private fun offerBox(c: Canvas, s: Sim) {
@@ -775,7 +923,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         val hy = max(top + 96f, h * .17f)
         val pop = 1f + max(0f, .35f - offerT) * 3f
         art.text(c, "STUFE F${s.stage}", 200f, hy, 52f * pop, YELLOW, art.loud, Paint.Align.CENTER, 380f, 12f)
-        art.text(c, "Der Sturm wächst. Such dir was aus.", 200f, hy + 36f, 23f, WHITE, art.sign, Paint.Align.CENTER, 370f, 5f)
+        art.text(c, (s.level.hero?.name1 ?: "Der Sturm") + " wächst. Such dir was aus.", 200f, hy + 36f, 23f, WHITE, art.sign, Paint.Align.CENTER, 370f, 5f)
         o.forEachIndexed { k, p ->
             val u = ((offerT - .12f - k * .09f) * 4.5f).coerceIn(0f, 1f); val e = 1f - (1f - u) * (1f - u) * (1f - u)
             val y = hy + 66f + k * 124f; val sh = (1f - e) * (if (k % 2 == 0) -440f else 440f)
@@ -784,7 +932,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             val old = p.up?.let { s.lv[it.ordinal] } ?: 0; val new = p.up != null && old == 0
             art.plate(c, 22f, y, 378f, y + 110f, if (p.up == null) YELLOW else WHITE, INK, 13f)
             c.save(); c.translate(76f, y + 55f); c.scale(1.75f, 1.75f)
-            when (p) { Perk.ZIEGEN -> { c.translate(0f, 13f); art.goat(c, 1f, 1f, t) } ; Perk.LUFT -> art.icon(c, Up.PUSTE, t); Perk.BOHNEN -> art.icon(c, Up.TEMPO, t); else -> art.icon(c, p.up!!, t) }
+            when (p) { Perk.APPETIT, Perk.RUDEL, Perk.SPEZIAL -> { val o = s.level.hero?.side ?: Side.STURM; when (p) { Perk.APPETIT -> badge(c, 0f, 0f, 21f, o); Perk.RUDEL -> { badge(c, -13f, 5f, 11f, o); badge(c, 13f, 5f, 11f, o); badge(c, 0f, -8f, 11f, o) } ; else -> { for (q in 0..7) { val a = q * .785f + t; art.seg(c, cos(a) * 15f, sin(a) * 15f, cos(a) * 26f, sin(a) * 26f, INK, 7f); art.seg(c, cos(a) * 15f, sin(a) * 15f, cos(a) * 26f, sin(a) * 26f, VIOLET, 4f) }; badge(c, 0f, 0f, 13f, o) } } }
+                Perk.ZIEGEN -> { c.translate(0f, 13f); art.goat(c, 1f, 1f, t) } ; Perk.LUFT -> art.icon(c, Up.PUSTE, t); Perk.BOHNEN -> art.icon(c, Up.TEMPO, t); else -> art.icon(c, p.up!!, t) }
             c.restore()
             art.text(c, p.title, 134f, y + 45f, 29f, INK, max = 230f)
             art.para(c, p.desc, 134f, y + 68f, 19f, 0xFF45424F.toInt(), 228f)
@@ -802,7 +951,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.plate(c, 40f, y, 360f, y + 318f, WHITE, INK, 12f)
         art.text(c, "Windstille", 200f, y + 52f, 38f, INK, art.sign, Paint.Align.CENTER)
         button(c, 62f, y + 76f, 338f, y + 130f, "Weiterwirbeln", YELLOW, INK, 27f) { paused = false }
-        button(c, 62f, y + 144f, 338f, y + 190f, "Forschung (${store.dna} Erbgut)", VIOLET, WHITE, 23f) { lab(Screen.PLAY) }
+        if (sim?.level?.hero == null) button(c, 62f, y + 144f, 338f, y + 190f, "Forschung (${store.dna} Erbgut)", VIOLET, WHITE, 23f) { lab(Screen.PLAY) }
+        else art.para(c, "Hier zählt nur dein Hunger. Forschung und Waffen gehören dem Sturm.", 200f, y + 164f, 20f, 0xFF45424F.toInt(), 270f, align = Paint.Align.CENTER)
         button(c, 62f, y + 204f, 338f, y + 248f, "Aufgeben", 0xFFD3D8D4.toInt(), INK, 23f) { paused = false; leave() }
         val a = store.sound; val b = store.vibration
         toggle(c, 62f, y + 262f, "Ton", a) { store.sound = !a; out.applySettings() }
@@ -833,13 +983,14 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
         val p = ease(1.3f, 1.7f)
         if (p <= 0f) return
-        val idx = s.level.index
+        val idx = s.level.index; val nr = s.level.nr; val d = s.level.dlc; val list = d?.levels ?: World.levels
         val y = h - (bottom + 352f) * p
         art.plate(c, 14f, y, 386f, h + 30f, WHITE, INK, 14f)
         val headline = when {
             !firstWin -> "Nochmal drübergefegt"
-            idx == World.levels.size - 1 -> "Die Welt ist aufgeräumt"
-            idx % 6 == 5 -> "${s.level.continent.name} ist komplett verweht"
+            d != null -> if (nr == list.size - 1) "${d.title}: durchgespielt" else if (s.doomed) "Weltuntergang abgesagt" else "Satt. Für den Moment."
+            nr == World.levels.size - 1 -> "Die Welt ist aufgeräumt"
+            nr % 6 == 5 -> "${s.level.continent.name} ist komplett verweht"
             else -> "Ort verlassen. Dauerhaft."
         }
         art.text(c, "Schadensmeldung Nr. ${4711 + idx * 13}", 30f, y + 30f, 18f, 0xFF6B706F.toInt())
@@ -862,7 +1013,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             c.save(); c.translate(258f, y + 128f); c.rotate(-13f); c.scale(z2, z2)
             art.roundLine(c, -sw, -23f, sw, 19f, 6f, alpha(RED, .85f * st2), 4.5f); art.text(c, word, 0f, 9f, 29f, alpha(RED, .85f * st2), art.loud, Paint.Align.CENTER); c.restore()
         }
-        nav(c, y + 274f, if (idx + 1 < World.levels.size) "Nächster Ort" else "Zur Karte") { if (idx + 1 < World.levels.size) play(idx + 1) else leave() }
+        nav(c, y + 274f, if (nr + 1 < list.size) "Nächster Ort" else if (d == null) "Zur Karte" else "Zum DLC") { if (nr + 1 < list.size) play(list[nr + 1]) else leave() }
     }
 
     /** Die Versicherung will es genau wissen. */
@@ -875,6 +1026,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         "Leute, spontan verreist" to s.taken,
         "Bäume, wollten eh weg" to s.count[Kind.TREE.ordinal],
         "Rivalen, aussortiert" to s.rivals,
+        "Weltuntergänge, abgesagt" to if (s.doomed) 1 else 0,
+        "Neubauten, vergebliche" to s.council.built,
         "Stadtwerke, verärgert" to Kind.entries.filter { it in Kind.MAST..Kind.GASTANK }.sumOf { s.count[it.ordinal] },
         "Erbgut, für die Forschung" to gotDna,
         "Schrott, eingesteckt" to gain
@@ -882,7 +1035,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
     private fun nav(c: Canvas, y: Float, label: String, next: () -> Unit) {
         button(c, 30f, y, 222f, y + 58f, label, YELLOW, INK, 27f, next)
-        button(c, 234f, y, 370f, y + 58f, "Aufrüsten", GREEN, WHITE, 25f) { shop() }
+        if (sim?.level?.hero != null) button(c, 234f, y, 370f, y + 58f, "Zum DLC", GREEN, WHITE, 25f) { leave() }
+        else button(c, 234f, y, 370f, y + 58f, "Aufrüsten", GREEN, WHITE, 25f) { shop() }
     }
 
     private fun lostBox(c: Canvas, s: Sim) {
@@ -899,7 +1053,6 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.text(c, if (foe != null) "${s.kills[foe.ordinal]} zu ${s.kills[0]} für ${foe.title}" else if (pc >= 85) "Nur noch ${100 - pc} %!" else if (pc >= 50) "Laues Lüftchen" else "Das war ein Pups", 200f, y + 42f, 34f, if (pc >= 85) RED else INK, art.sign, Paint.Align.CENTER, 340f)
         art.text(c, "${s.level.city.name} steht noch.  +$gain Schrott", 200f, y + 72f, 21f, GREEN, art.sign, Paint.Align.CENTER, 348f)
         art.text(c, foe?.beat ?: Jokes.lost[(s.level.index + pc) % Jokes.lost.size], 200f, y + 100f, 21f, 0xFF45424F.toInt(), art.sign, Paint.Align.CENTER, 348f)
-        val idx = s.level.index
-        nav(c, y + 138f, "Nochmal") { play(idx) }
+        nav(c, y + 138f, "Nochmal") { play(s.level) }
     }
 }

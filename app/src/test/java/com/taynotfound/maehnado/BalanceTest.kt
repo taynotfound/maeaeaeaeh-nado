@@ -27,7 +27,7 @@ abstract class BotTest {
                 Wish.PEOPLE, Wish.SITTERS -> sim.actors.filter { it.who == (if (sim.wish == Wish.PEOPLE) Who.PERSON else Who.SITTER) }.map { it.x to it.y }
                 Wish.RAGE -> null
             }?.minByOrNull { hypot(it.first - sim.x, it.second - sim.y) }?.takeIf { hypot(it.first - sim.x, it.second - sim.y) < 420f }
-            val b = sim.boss
+            val b = sim.boss ?: sim.apocalypse?.lead
             // Erbgut und Stargaeste nimmt auch der Bot mit, wenn sie nah sind
             val near = sim.orbs.firstOrNull { hypot(it.x - sim.x, it.y - sim.y) < 160f }?.let { it.x to it.y } ?: sim.actors.firstOrNull { (it.who == Who.SCHURKE || it.who == Who.DAEMON) && hypot(it.x - sim.x, it.y - sim.y) < 300f }?.let { it.x to it.y }
             val dx = (b?.x ?: hunt?.first ?: near?.first ?: g.x) - sim.x; val dy = (b?.y ?: hunt?.second ?: near?.second ?: g.y) - sim.y; val d = hypot(dx, dy)
@@ -117,10 +117,19 @@ class OutbreakTest : BotTest() {
         val s = sim(4); s.run(.1f); val a = s.spawn(Who.ZOMBIE, s.x, s.y); val b = s.spawn(Who.HOERNCHEN, s.x, s.y); val n = s.rivals; s.run(.1f)
         assertTrue(a.gone && b.gone); assertTrue(s.rivals >= n + 2)
     }
+    /** Jeder Ort, jedes DLC, jedes Bild: Gefangene, Verlorene und Uebrige ergeben immer alle Einwohner. */
     @Test fun niemandWirdDoppeltGezaehlt() {
-        for (l in listOf(0, 7, 30)) { val s = play(Sim(World.levels[l], IntArray(Up.entries.size) { 3 }, Mute, 5), .1f)
-            val left = s.things.filter { it.alive }.sumOf { it.people } + s.persons + s.actors.count { it.who == Who.SITTER && !it.gone }
-            assertEquals("Ort $l", s.population, s.kills.sum() + left) }
+        for (l in World.levels + Dlc.entries.flatMap { it.levels }) {
+            val s = Sim(l, IntArray(Up.entries.size) { 3 }, Mute, 5)
+            while (s.phase == Phase.RUN && s.time < 90f) {
+                s.offer?.let { s.choose(it[0]) }
+                val g: Ent? = s.boss ?: s.apocalypse?.lead ?: s.things.filter { it.alive }.minByOrNull { it.dist(s.x, s.y) }
+                if (g != null) { val d = hypot(g.x - s.x, g.y - s.y).coerceAtLeast(1f); s.jx = (g.x - s.x) / d; s.jy = (g.y - s.y) / d }
+                s.update(1 / 60f)
+                val left = s.things.sumOf { if (it.alive) it.people else 0 } + s.actors.count { it.who.human && !it.gone }
+                assertEquals("${l.city.name} ${l.dlc} t=${s.time}", s.population, s.kills.sum() + left)
+            }
+        }
     }
     @Test fun jederSchurkeTutWasUndLaesstSichFangen() {
         for (f in Film.entries) {
@@ -136,8 +145,8 @@ class OutbreakTest : BotTest() {
         assertEquals(Phase.LOST, s.phase); assertEquals(Side.ZOMBIES, s.lostTo)
     }
     @Test fun jederFilmHatEinenOrtUndJedeGattungEinenFilm() {
-        assertEquals(20, Film.entries.size); assertTrue(Genre.entries.all { g -> Film.entries.any { it.genre == g } && Tech.entries.any { it.genre == g } })
-        val met = World.levels.flatMap { Film.at(it.index) }.toSet(); assertEquals(20, met.size)
+        assertTrue(Film.entries.size >= 100); assertEquals(Film.entries.size, Film.entries.map { it.title }.toSet().size); assertTrue(Look.entries.all { l -> Film.entries.any { it.look == l } }); assertTrue(Genre.entries.all { g -> Film.entries.any { it.genre == g } && Tech.entries.any { it.genre == g } })
+        val met = World.levels.flatMap { Film.at(it.index) }.toSet(); assertEquals(Film.entries.toSet() - met, emptySet<Film>())
         for (r in 0 until 22) assertTrue("Region $r", Film.entries.any { r in it.regions } || r == 21)
     }
     @Test fun forschungsbaumIstVollstaendigErreichbar() {
@@ -204,8 +213,24 @@ class SimTest : BotTest() {
     @Test fun jederAnlassHatEineSchlagzeile() { for (n in News.entries) for (k in 0..9) assertTrue(Jokes.line(n, k).isNotBlank()) }
 
     @Test fun weltHat66Orte() {
-        assertEquals(66, World.levels.size); assertEquals(World.continents.size, Boss.entries.size)
+        assertEquals(66, World.levels.size); assertEquals(World.continents.size + Era.entries.size, Boss.entries.size)
         assertTrue(World.continents.all { c -> c.regions.sumOf { it.cities.size } == World.PER_CONTINENT })
         assertEquals(66, World.levels.map { it.city.name }.toSet().size)
     }
+}
+
+/** Alle DLCs mit dem Durchschnittsbot. */
+class DlcTest : BotTest() {
+    private fun run(l: Level): Int { var lost = 0
+        val lv = if (l.hero != null) heroGear(l) else IntArray(Up.entries.size) { minOf(Up.MAX, 1 + (l.index + 1) / 4) }
+        for (seed in 1..6) { val s = play(Sim(l, lv, Mute, seed * 91 + l.key), .15f)
+            println("dlc=${l.dlc} ${l.nr} ${l.city.name} L${l.index} k=${s.kills.joinToString("/")} v${s.population} ${s.phase} an=${s.lostTo} t=${s.time.toInt()} puste=${s.puste.toInt()}/${s.maxPuste.toInt()} prog=${(s.progress * 100).toInt()}/${(s.target * 100).toInt()} doom=${s.doomed} boss=${s.boss != null} gebaut=${s.council.built}")
+            if (s.phase == Phase.WON) return lost; lost++ }
+        return 9 }
+    private fun pack(vararg d: Dlc) { val bad = d.flatMap { q -> q.levels.map { it to run(it) } }; println("== DLC " + bad.joinToString { "${it.first.dlc}${it.first.nr}:${it.second}" }); assertTrue(bad.filter { it.second == 9 }.joinToString { it.first.dlc!!.title + " " + it.first.city.name }, bad.none { it.second == 9 }) }
+    @Test fun epochen() = pack(Dlc.EPOCHEN)
+    @Test fun nacht() = pack(Dlc.SUPERNATURAL, Dlc.ZOMBIES, Dlc.ZIEGE, Dlc.HOERNCHEN)
+    @Test fun krankheit() = pack(Dlc.SEUCHE, Dlc.LAMAS, Dlc.RATTEN, Dlc.VIREN)
+    @Test fun gesellschaft() = pack(Dlc.DROGEN, Dlc.REICHE, Dlc.KRIEG)
+    @Test fun schluesselSindEindeutig() { val k = (World.levels + Dlc.entries.flatMap { it.levels }).map { it.key }; assertEquals(k.size, k.toSet().size) }
 }

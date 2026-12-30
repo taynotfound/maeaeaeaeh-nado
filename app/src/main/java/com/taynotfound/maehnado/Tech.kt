@@ -1,12 +1,22 @@
 package com.taynotfound.maehnado
 
 /** Wer hier um die Menschheit konkurriert. */
-enum class Side(val title: String, val beat: String, val color: Int) {
+enum class Side(val title: String, val beat: String, val color: Int, vararg val curses: String) {
     STURM("Du", "", 0xFFFFC91F.toInt()),
-    ZOMBIES("Zombies", "Die Zombies waren gründlicher. Und langsamer.", 0xFF7DB356.toInt()),
-    ZIEGE("Dämonenziege", "Die Dämonenziege hat gewonnen. Mäh, in Moll.", 0xFFE0402E.toInt()),
-    HOERNCHEN("Eichhörnchen", "Die Weltherrschaft geht an die Eichhörnchen.", 0xFFD9833A.toInt()),
-    SEUCHE("Seuche", "Ein Schnupfen war schneller als du.", 0xFFB06FE0.toInt())
+    ZOMBIES("Zombies", "Die Zombies waren gründlicher. Und langsamer.", 0xFF7DB356.toInt(), "Ihr riecht wie mein Ursprung!", "Hirnlos? Passt zu euch!", "Euch hat man zu Recht begraben!"),
+    ZIEGE("Dämonenziege", "Die Dämonenziege hat gewonnen. Mäh, in Moll.", 0xFFE0402E.toInt(), "Satan hatte wohl nur noch Ziege!", "Verflucht seien deine Hufe!", "Du bist Käse. Alter Käse!"),
+    HOERNCHEN("Eichhörnchen", "Die Weltherrschaft geht an die Eichhörnchen.", 0xFFD9833A.toInt(), "Weltherrschaft? Ihr vergesst Nüsse!", "Ratten mit Föhnfrisur!", "Mögen eure Nüsse taub sein!"),
+    SEUCHE("Seuche", "Ein Schnupfen war schneller als du.", 0xFFB06FE0.toInt(), "Du bist nur Rotz mit Ehrgeiz!", "Verflucht sei jedes Taschentuch!", "Geh zum Arzt, du Schnupfen!"),
+    LAMAS("Hut-Lamas", "Günther hat gewonnen. Detlef weiß von nichts.", 0xFFE8C48A.toInt(), "Der Hut steht dir nicht, Günther!", "Lamas! Schon wieder die Verwandtschaft!", "Mögen deine Hüte Motten kriegen!"),
+    RATTEN("Nadelratten", "Alle eingeschlafen. Mit Loch.", 0xFF8C8794.toInt(), "Kanalabschaum mit Nähset!", "Stickt euch doch 'nen Charakter!", "Verflucht sei euer Käse!"),
+    VIREN("Killerviren", "Die Viren haben sich durchgesetzt. Per Zellteilung.", 0xFF4FC79A.toInt(), "Du bist nicht mal ein Lebewesen!", "Kugel mit Komplexen!", "Teil dich doch in Luft auf!"),
+    DROGEN("Partypillen", "Die Party ist aus. Alle auch.", 0xFFFF6FC4.toInt(), "Bunt, rund und strunzdumm!", "Von dir wird nicht mal mir schwindlig!", "Verflucht sei dein Bass!"),
+    REICHE("Superreiche", "Sie haben die Menschheit gekauft. Und abgeschrieben.", 0xFFF2D34A.toInt(), "Geld stinkt. Ich muss es wissen!", "Armselig! Trotz Yacht!", "Möge dein Butler kündigen!"),
+    KRIEG("Krieg", "Die Menschen haben es selbst erledigt. Wie immer.", 0xFF9A2F3A.toInt(), "Ihr macht MEINE Arbeit? Pfuscher!", "Zwei Heere, ein Hirn!", "Verflucht sei jede Trompete!"),
+    WERWOLF("Werwölfe", "Die Werwölfe haben alle gefressen. Und Stöckchen geholt.", 0xFF8A6A50.toInt(), "Sitz! Platz! Verschwinde!", "Du haarst auf meine Stadt!", "Geh Gassi in der Hölle!"),
+    VAMPIR("Vampire", "Die Vampire haben ausgetrunken.", 0xFFC2184A.toInt(), "Blasse Zecke im Frack!", "Zahnarzt! ZAHNARZT!", "Möge dein Sarg quietschen!"),
+    TORNADO("Mähstrom", "Der Sturm war schneller. Wie immer.", 0xFF7CC8EA.toInt()),
+    APOKALYPSE("Weltuntergang", "Die Welt ist untergegangen. Vor deinem Termin.", 0xFFFF7A2E.toInt(), "Hinten anstellen, ICH war zuerst!", "Weltuntergang? MACH ICH!", "Amateur-Apokalypse!")
 }
 
 enum class Branch(val title: String, val note: String) {
@@ -57,8 +67,11 @@ enum class Tech(val branch: Branch, val title: String, val desc: String, val cos
     NUSS(Branch.RIVALEN, "Nussallergie", "Eichhörnchen kippen schon in deiner Nähe um.", 14, 1, 0),
     FILTER(Branch.RIVALEN, "Zombiefilter", "Eingesaugte Zombies geben ordentlich Puste.", 12, 2, 0),
     WEIHWASSER(Branch.RIVALEN, "Weihwasserregen", "Die Dämonenziege bleibt doppelt so lange verbannt.", 18, 0, 1, "DESINFEKT"),
+    RATTENGIFT(Branch.RIVALEN, "Mausefalle", "Ratten und Viren überleben deine Nähe nicht.", 18, 1, 1, "NUSS"),
+    ERBSCHAFT(Branch.RIVALEN, "Erbschaftssteuer", "Eingesaugte Reiche zahlen dreifach Schrott und viel Puste.", 24, 0, 2, "WEIHWASSER"),
+    PIONIER(Branch.RIVALEN, "Sandsturm", "Sandsäcke und Mauern bremsen dich nicht mehr.", 22, 2, 2, "KOPFGELD"),
     KOPFGELD(Branch.RIVALEN, "Kopfgeld", "Jeder erledigte Rival bringt zwei Schrott extra.", 16, 2, 1, "FILTER"),
-    PLATZHIRSCH(Branch.RIVALEN, "Platzhirsch", "Was du Rivalen abjagst, zählt für dich: Zombies waren auch mal Menschen.", 40, 1, 2, "NUSS"),
+    PLATZHIRSCH(Branch.RIVALEN, "Platzhirsch", "Was du Rivalen abjagst, zählt für dich: Zombies waren auch mal Menschen.", 40, 1, 3, "RATTENGIFT"),
 
     V_HAI(Branch.VIDEO, "Beckenrand", "", 14, 0, 0, genre = Genre.HAI),
     V_TIER(Branch.VIDEO, "Wildwechsel", "", 14, 1, 0, genre = Genre.TIER),

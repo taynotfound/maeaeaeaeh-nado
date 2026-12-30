@@ -24,12 +24,17 @@ private fun iarr(vararg c: Long) = IntArray(c.size) { c[it].toInt() }
 class City(val name: String, val joke: String)
 class Region(val name: String, val note: String, val theme: Theme, vararg val cities: City)
 class Continent(val name: String, vararg val regions: Region)
-class Level(val index: Int, val city: City, val region: Region, val continent: Continent) {
-    /** Der letzte Ort jedes Kontinents wird verteidigt. */
-    val boss get() = if (index % World.PER_CONTINENT == World.PER_CONTINENT - 1) Boss.entries[index / World.PER_CONTINENT] else null
+/** index bestimmt die Schwierigkeit, nr zaehlt innerhalb der Weltkarte oder eines DLCs. */
+class Level(val index: Int, val city: City, val region: Region, val continent: Continent, val sight: Sight, val doom: Doom?, val boss: Boss?, val dlc: Dlc? = null, val nr: Int = index, val hero: Hero? = null, val era: Era? = null) {
+    /** Schluessel im Spielstand. DLCs deshalb nie umsortieren. */
+    val key get() = if (dlc == null) nr else 1000 + dlc.ordinal * 100 + nr
+    /** Alte Staedte haben Stallungen, moderne Zoo oder Jahrmarkt. */
+    val old get() = era?.old ?: (sight in OLD)
+    val style get() = era?.style ?: Style.NEU
+    private companion object { val OLD = setOf(Sight.SCHANZE, Sight.GOLDDACH, Sight.CUSCO, Sight.LUXOR, Sight.WEINGUT, Sight.BRAN, Sight.HAMELN, Sight.TELEGRAF, Sight.SALOON) }
 }
 
-enum class Boss(val title: String, val intro: String, val shot: String, vararg val lines: String) {
+enum class Boss(val title: String, val intro: String, val shot: String, vararg val lines: String, val magic: Magic? = null) {
     KRAUSE("Herr Krause, Ordnungsamt", "Sie wirbeln im Halteverbot!", "KNÖLLCHEN!", "Haben Sie dafür eine Genehmigung?", "Das macht 25 Euro!", "Ich notiere das!", "Zwischen 13 und 15 Uhr ist Ruhe!"),
     ZWERG("Gernot, der Gartenzwerg", "Runter von meinem Rasen!", "HARKE!", "Ich stand hier zuerst!", "Betreten verboten!", "Ich bin größer, als ich aussehe!"),
     LAMA("Kein Lama", "Ich bin KEIN Lama.", "SPUCKE!", "Alpaka? Frechheit!", "Ich spucke nicht. Ich niese.", "Sprich mit meinem Agenten!"),
@@ -40,7 +45,21 @@ enum class Boss(val title: String, val intro: String, val shot: String, vararg v
     HAI("Hai mit Rechtsschutz", "Mein Anwalt ist auch ein Hai.", "KLAGE!", "Das wird teuer!", "Einspruch!", "Wir sehen uns vor Gericht!"),
     MANN("Der Mann im Mond", "Besetzt. Seit 1969.", "SPÜLUNG!", "Die Aussicht war besser ohne dich!", "Hier hört dich niemand spülen!", "Houston, kein Papier!"),
     OMA("Des Teufels Großmutter", "Du bist ja ganz dünn!", "NACHSCHLAG!", "Hast du eine Jacke dabei?", "Es ist noch Suppe da!", "In meinem Alter hat man noch gehauen!"),
-    MASCHINE("Waschmaschine, Schleudergang", "Noch 1 Minute. Seit 40 Minuten.", "SOCKE!", "E18! E18!", "Flusensieb voll!", "Eine Socke behalte ich!")
+    MASCHINE("Waschmaschine, Schleudergang", "Noch 1 Minute. Seit 40 Minuten.", "SOCKE!", "E18! E18!", "Flusensieb voll!", "Eine Socke behalte ich!"),
+    // Epochen
+    MAMMUT("Doktor Mammut", "Den Stock ziehe ich NICHT.", "PILLE!", "Machen Sie mal Mäh!", "Privatpatient oder Neandertaler?", "Das wächst sich raus!", magic = Magic.EIS),
+    RA("Ra, Sonnengott in Teilzeit", "Ich mache hier das Wetter!", "SONNENBRAND!", "Schau mich nicht direkt an!", "Lichtschutzfaktor Null!", "Ab 19 Uhr hab ich frei!", magic = Magic.FEUER),
+    ZEUS("Zeus, Blitzableiter außer Dienst", "Wetter ist CHEFSACHE!", "WOLKE!", "Ich war mal ein Schwan!", "Hera darf nichts wissen!", "Blitz! Donner! Unterhalt!", magic = Magic.BLITZ),
+    JUPITER("Jupiter, völlig anderer Gott", "Ich bin NICHT Zeus!", "LORBEER!", "Zufällig auch mit Blitz!", "Mein Bart ist römisch!", "Anwalt! Auf Latein!", magic = Magic.BLITZ),
+    THOR("Thor mit Hammer", "Alles, was ich habe, ist ein Hammer.", "HAMMER!", "Und du bist ein Nagel!", "Wer hat meine Ziegen?", "Met! Dann Hammer!", magic = Magic.BLITZ),
+    PESTDOKTOR("Doktor Schnabel", "Aderlass hilft. Mir.", "BLUTEGEL!", "Sagen Sie Aaah. Lauter!", "Kräuter in den Schnabel!", "Das ist nur ein Dämon im Knie!", magic = Magic.FEUER),
+    FEDERSCHLANGE("Die Gefiederte Schlange", "Wind? Hab ICH erfunden!", "FEDER!", "Zisch. Und Piep.", "Ich mausere gerade!", "Kakao für alle! Außer dir!", magic = Magic.BLITZ),
+    GUILLOTINE("Madame Guillotine", "Einmal Spitzen schneiden?", "KUCHEN!", "Kopf hoch! Danke.", "Der Nächste, bitte!", "Ich nehme dich nicht für voll. Nur zu drei Vierteln.", magic = Magic.FEUER),
+    SHERIFF("Sheriff Zwölf-Uhr-Fünf", "Du bist zu spät.", "KUGEL!", "Zieh! Also, nicht so!", "Mein Pferd kündigt!", "Die Stadt ist zu klein. Jetzt noch mehr.", magic = Magic.METEOR),
+    DETEKTIV("Detektiv ohne Fall", "Der Täter war der Wind. Elementar.", "LUPE!", "Sie waren zuletzt überall!", "Mein Tee ist weg!", "Ich kombiniere: Aua!", magic = Magic.FEUER),
+    BULLE("Börsenbulle, abgestürzt", "KAUFEN! VERKAUFEN! MUH!", "AKTIE!", "Der Markt regelt dich!", "Ich bin zu groß zum Umfallen!", "Kurs: nach unten!", magic = Magic.METEOR),
+    GRENZER("Grenzbeamter, überfordert", "Gilt das ab sofort? Unverzüglich?", "STEMPEL!", "Haben Sie was zu verzollen?", "Ich ruf mal an!", "Schilder! Wo sind die Schilder!", magic = Magic.METEOR),
+    KI("KI 9000", "Es tut mir leid. Ich kann dich nicht wehen lassen.", "CAPTCHA!", "Bist du ein Roboter?", "Wähle alle Bilder mit Sturm!", "Als Sprachmodell haue ich zu!", magic = Magic.BLITZ)
 }
 
 object World {
@@ -147,7 +166,7 @@ object World {
     )
 
     val levels: List<Level> = buildList {
-        for (c in continents) for (r in c.regions) for (city in r.cities) add(Level(size, city, r, c))
+        for (c in continents) for (r in c.regions) for (city in r.cities) add(Level(size, city, r, c, Sight.entries[size], if (size % 3 == 1) Doom.entries[size / 3] else null, if (size % PER_CONTINENT == PER_CONTINENT - 1) Boss.entries[size / PER_CONTINENT] else null))
     }
     const val PER_CONTINENT = 6
 }

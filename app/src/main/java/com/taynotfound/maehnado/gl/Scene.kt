@@ -1,6 +1,17 @@
 package com.taynotfound.maehnado.gl
 
 import com.taynotfound.maehnado.Actor
+import com.taynotfound.maehnado.Cut
+import com.taynotfound.maehnado.Doom
+import com.taynotfound.maehnado.Era
+import com.taynotfound.maehnado.Form
+import com.taynotfound.maehnado.Hero
+import com.taynotfound.maehnado.Look
+import com.taynotfound.maehnado.Magic
+import com.taynotfound.maehnado.Reel
+import com.taynotfound.maehnado.Sight
+import com.taynotfound.maehnado.Style
+import com.taynotfound.maehnado.tale
 import com.taynotfound.maehnado.Bit
 import com.taynotfound.maehnado.Boss
 import com.taynotfound.maehnado.Event
@@ -36,12 +47,15 @@ class Camera {
     var ex = 0f; var ey = 900f; var ez = 900f
     var tx = 0f; var ty = 0f; var tz = 0f
     var aspect = .46f
+    /** Schieflage, fuer Bilder, bei denen man sich nicht wohl fuehlen soll. */
+    var roll = 0f
     var vp = FloatArray(16)
     val right = FloatArray(3); val up = FloatArray(3); val back = FloatArray(3)
     private val q = FloatArray(2)
 
     fun update() {
-        val v = Mat.look(ex, ey, ez, tx, ty, tz)
+        val c = cos(roll); val q = sin(roll)
+        val v = Mat.look(ex, ey, ez, tx, ty, tz).let { if (roll == 0f) it else Mat.mul(FloatArray(16).also { z -> z[0] = c; z[1] = q; z[4] = -q; z[5] = c; z[10] = 1f; z[15] = 1f }, it) }
         for (i in 0..2) { right[i] = v[i * 4]; up[i] = v[i * 4 + 1]; back[i] = v[i * 4 + 2] }
         vp = Mat.mul(Mat.perspective(FOV, aspect, 20f, 6000f), v)
     }
@@ -56,10 +70,10 @@ class Camera {
 }
 
 /** Was das Spiel von der Szene sehen will. */
-class Shoot(val sim: Sim, val t: Float, val dt: Float, val attract: Boolean, val endT: Float, val height: Float, val veil: Float)
+class Shoot(val sim: Sim, val t: Float, val dt: Float, val attract: Boolean, val endT: Float, val height: Float, val veil: Float, val reel: Reel? = null)
 
 /** Form des Trichters, identisch zum Vertex-Shader. */
-private class Funnel {
+internal class Funnel {
     var x = 0f; var z = 0f; var y = 0f; var r = 40f; var h = 130f; var t = 0f; var lx = 0f; var lz = 0f
     fun rad(u: Float) = r * (.26f + .98f * u.pow(1.25f))
     fun cx(u: Float) = x + sin(t * 3.6f + u * 5.2f) * r * .16f * (.25f + u) + lx * u * u * r * 1.1f
@@ -67,14 +81,14 @@ private class Funnel {
 }
 
 class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
-    private companion object {
+    internal companion object {
         const val INST = 24
         const val TAU = (2 * PI).toFloat()
         const val WHITE = 0xFFFFFF
     }
 
     private class Batch { var data = FloatArray(INST * 16); var n = 0; var vbo = 0; var vao = 0 }
-    private class Mesh(val vbo: Int, val verts: Int) { val layers = arrayOf(Batch(), Batch(), Batch()) }
+    private class Mesh(val vbo: Int, var verts: Int) { val layers = arrayOf(Batch(), Batch(), Batch()) }
 
     val cam = Camera()
     private val modelP = gl.program(Shaders.MODEL_VS, Shaders.MODEL_FS)
@@ -89,12 +103,20 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
     private val stormVao: Int; private val stormVerts: Int
     private val quadVao: Int
     private val shadow = gl.shadowTarget(shadowSize)
-    private val m = Aff(); private val k = Aff(); private val j = Aff()
-    private var layer = 0
-    private val f = Funnel()
-    private var shot: Shoot? = null
-    private var camX = 0f; private var camZ = 0f; private var camD = 0f; private var lookX = 0f; private var lookZ = 0f
-    private var rage = 0f
+    internal val m = Aff(); internal val k = Aff(); internal val j = Aff()
+    internal var layer = 0
+    /** Eigener Sturm, dazu in den DLCs der des Gegners. */
+    private val own = Funnel(); private val twin = Funnel()
+    internal var f = own
+    private var twinOn = false
+    internal var shot: Shoot? = null
+    internal val stage = Stage(this)
+    /** Buehnenbild ohne Stadt: eigene Farben, kein Boden. */
+    internal var set: FloatArray? = null
+    private var sightData: Builder? = null
+    private var heroYaw = 0f; private var heroStep = 0f
+    private var camX = 0f; private var camZ = 0f; private var camD = 0f; internal var lookX = 0f; internal var lookZ = 0f
+    internal var rage = 0f
 
     init {
         meshes = Array(Model.entries.size) { i -> val b = Builder(); Model.entries[i].make(b); mesh(b) }
@@ -111,7 +133,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
 
     // ---------------------------------------------------------------- Einsammeln
 
-    private fun put(md: Model, a: Aff, c1: Int = WHITE, c2: Int = WHITE, bx: Float = 0f, bz: Float = 0f, ice: Float = 0f, flash: Float = 0f, glow: Float = 0f) {
+    internal fun put(md: Model, a: Aff, c1: Int = WHITE, c2: Int = WHITE, bx: Float = 0f, bz: Float = 0f, ice: Float = 0f, flash: Float = 0f, glow: Float = 0f) {
         val b = meshes[md.ordinal].layers[layer]
         var o = b.n * INST
         if (o + INST > b.data.size) b.data = b.data.copyOf(b.data.size * 2)
@@ -123,7 +145,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         b.n++
     }
 
-    private fun lift(x: Float, z: Float): Float {
+    internal fun lift(x: Float, z: Float): Float {
         val s = shot!!.sim
         if (x < 0f || z < 0f || x > s.size || z > s.size) return 0f
         return if (x % Sim.CELL > Sim.STREET - 6f && z % Sim.CELL > Sim.STREET - 6f) Ground.LIFT else 0f
@@ -137,8 +159,11 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         if (groundOf !== s) {
             groundOf = s
             groundData = Ground.build(s.size, s.cells, Sim.CELL, Sim.STREET, Sim.BLOCK, s.blocks.map { Triple(it.x, it.y, it.park) }, s.level.region.theme)
+            sightData = Builder().also { it.sight(s.level.sight) }
             camD = 0f; rage = 0f
         }
+        val reel = sh.reel; set = null; cam.roll = 0f; twinOn = false; f = own
+        if (reel != null && (reel.cut == Cut.STORY || reel.cut == Cut.CHIEFS)) { cam.aspect = aspect; stage.play(sh, reel); return }
         rage += ((if (s.frenzy > 0f) 1f else 0f) - rage) * min(1f, sh.dt * 7f)
         val sp = s.speed()
         val dying = if (s.phase == Phase.LOST) max(0f, 1f - sh.endT * 1.4f) else 1f
@@ -148,11 +173,16 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         val shy = if (sh.attract) 0f else .95f
         f.lx = -lookX * .8f; f.lz = -lookZ * .55f - shy
         camera(sh, s, aspect)
+        if (reel != null) { cam.aspect = aspect; stage.close(reel) }
+        val cx = if (reel != null) stage.x else s.x; val cz = if (reel != null) stage.z else s.y
+        fun free(x: Float, z: Float, w: Float) = reel == null || stage.free(x, z, w)
 
         val near = if (sh.attract) 620f else 350f + s.r * 2; val far = if (sh.attract) 1500f else 760f + s.r * 3
-        fun seen(x: Float, z: Float) = abs(x - s.x) < near + (s.y - z).coerceAtLeast(0f) * .35f && z - s.y < 520f && s.y - z < far
-        for (th in s.things) if ((th.alive || th.fall < 1f && th.kind >= Kind.HOUSE) && seen(th.x, th.y)) thing(th, s, sh.t)
-        for (a in s.actors) if (seen(a.x, a.y)) actor(a, s, sh)
+        fun seen(x: Float, z: Float) = abs(x - cx) < near + (cz - z).coerceAtLeast(0f) * .35f && z - cz < 520f && cz - z < far
+        for (th in s.things) if ((th.alive || th.hollow || th.fall < 1f && th.kind >= Kind.WALL) && seen(th.x, th.y) && free(th.x, th.y, max(th.w, th.d) * .6f)) thing(th, s, sh.t)
+        for (a in s.actors) if (seen(a.x, a.y) && (reel == null || a === reel.debut?.who && reel.cut == Cut.DEBUT || a !== reel.debut?.who && free(a.x, a.y, 14f))) actor(a, s, sh)
+        if (reel != null && reel.cut == Cut.HORROR) stage.lurk(reel, sh.t)
+        strikes(s, sh.t)
         network(s, sh.t) { x, z -> seen(x, z) }
         for (q in s.shots) projectile(q, s, sh.t)
         for (q in s.marks) if (seen(q.x, q.y)) {
@@ -175,7 +205,13 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             m.id().t(g.x + (f.cx(.6f) - g.x) * e + cos(a) * w, 8f + (f.h * .62f) * g.age + sin(g.age * 3.1f) * 26f, g.y + (f.cz(.6f) - g.y) * e + sin(a) * w).ry(g.age * 9f).rx(g.age * 11f).s(1.25f - g.age * .3f)
             junk(g.type, g.color, sh.t)
         }
-        if (dying > .06f) storm(s, sh.t)
+        val h = s.level.hero
+        if (dying > .06f && free(s.x, s.y, s.r)) if (h == null) storm(s, sh.t) else hero(h, s, sh, dying)
+        s.out.twin?.takeIf { !it.gone && (it === reel?.debut?.who || free(it.x, it.y, s.out.girth)) && seen(it.x, it.y) }?.let { a ->
+            f = twin; twinOn = true; f.x = a.x; f.z = a.y; f.y = lift(a.x, a.y); f.t = sh.t; f.r = s.out.girth; f.h = f.r * 3.5f; f.lx = -a.vx / 160f; f.lz = -a.vy / 160f - .7f
+            storm(s, sh.t, true); f = own
+        }
+        if (h != null || reel != null && !free(s.x, s.y, s.r)) f.r = 0f
         for (b in s.bolts) bolt(b.x, b.y, b.seed, b.age)
         surroundings(s, sh)
         layer = 2
@@ -235,18 +271,25 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             // Autos rutschen und wackeln, bevor sie abheben
             val pull = (1f - d / 190f).coerceIn(0f, 1f)
             m.ry((if (th.w > th.d) 1.5708f else 0f) + (if (th.variant % 2 == 0) PI.toFloat() else 0f)); m.rz(sin(t * 22f + th.variant) * pull * .16f); m.t(0f, pull * pull * 7f, 0f)
-            put(Model.CAR, m, s.carColor(th.variant)); return
+            put(if (s.level.era?.cars == false) Model.CART else Model.CAR, m, s.carColor(th.variant)); return
+        }
+        if (th.kind == Kind.WALL) {
+            if (th.d > th.w) m.ry(1.5708f); m.s(1.7f, 1.3f * (1f - th.fall), 1.5f)
+            val e = s.level.era
+            when { e == Era.NEOBOTTROP -> put(Model.FIELD, m); e != null && (e.style == Style.LANGHAUS || e.style == Style.FACHWERK || e.style == Style.HUETTE) -> put(Model.PALISADE, m, 0xB8844E); else -> put(Model.BAGS, m, if (e == Era.BERLIN1989) 0xBEBAB2 else if (th0 == Theme.ICE) 0xEAF4F8 else 0xE6CD92) }
+            return
         }
         // Ohne Strom steht das Haus im Dunkeln
-        val dark = !s.grid.on(Line.STROM, th.x, th.y)
-        fun dim(c: Int) = if (!dark) c else ((c shr 16 and 255) * 11 / 20 shl 16) or ((c shr 8 and 255) * 11 / 20 shl 8) or ((c and 255) * 14 / 20)
+        val dark = !s.grid.on(Line.STROM, th.x, th.y); val empty = th.hollow && !th.alive
+        fun dim(c: Int) = if (empty) ((c shr 16 and 255) * 2 / 7 shl 16) or ((c shr 8 and 255) * 2 / 7 shl 8) or ((c and 255) * 3 / 8) else if (!dark) c else ((c shr 16 and 255) * 11 / 20 shl 16) or ((c shr 8 and 255) * 11 / 20 shl 8) or ((c and 255) * 14 / 20)
         val wall = dim(th0.walls[th.variant % th0.walls.size]); val roof = dim(th0.roofs[th.variant % 3])
         if (th.alive && th.people > 0 && th.sick) for (q in 0..2) { val u = (t * .4f + q * .33f + th.variant * .1f) % 1f; put(Model.PUFF, k.id().t(th.x + sin(u * 5f + q) * 12f, th.h + 6f + u * 34f, th.y).s(8f * sin(u * 3.1f)), Side.SEUCHE.color) }
         if (th.alive && th.fire > 0f) for (q in 0..2) put(Model.FLAME, k.id().t(th.x + (q - 1) * th.w * .3f, th.h * (if (q == 1) .85f else .5f), th.y + th.d * (if (q == 1) .1f else .45f)).s(1.1f, 1.1f + .3f * sin(t * 11f + q * 2 + th.variant), 1.1f), bx = sin(t * 8f + q) * 14f)
         val give = when (th.kind) { Kind.HOUSE -> 42f; Kind.BLOCK -> 28f; Kind.TOWER -> 11f; else -> 7f }
         val pull = if (hurt) 1f + .35f * sin(t * 34f) else (1f - d / (150f + s.r)).coerceIn(0f, 1f) * .35f * (1f + .6f * sin(t * 27f + th.x))
         val bx = dx / d * give * pull; val bz = dz / d * give * pull * .8f
-        if (!th.alive) { val u = th.fall; m.rz(sin(th.variant.toFloat()) * u * .5f).rx(u * .25f * if (th.variant % 2 == 0) 1f else -1f).s(1f + u * .22f, max(.02f, 1f - u * u), 1f + u * .22f) }
+        if (th.hollow && !th.alive) m.s(1.02f, .97f, 1.02f)
+        else if (!th.alive) { val u = th.fall; m.rz(sin(th.variant.toFloat()) * u * .5f).rx(u * .25f * if (th.variant % 2 == 0) 1f else -1f).s(1f + u * .22f, max(.02f, 1f - u * u), 1f + u * .22f) }
         else if (hurt) { val q = sin(t * 34f) * .025f; m.s(1f - q, 1f + q * 1.6f, 1f - q) }
         val flash = if (hurt && (t * 18f).toInt() % 3 == 0) .13f else 0f
         // Was den Sturm verdeckt, wird durchsichtig
@@ -255,32 +298,108 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         when (th.kind) {
             Kind.HOUSE -> {
                 val md = when (th0) { Theme.ICE -> Model.STATION; Theme.DESERT -> Model.HOUSE_FLAT; Theme.MEER -> Model.SHELL_HOUSE; Theme.SUESS -> Model.CAKE_HOUSE; Theme.MOND -> if (th.variant % 2 == 0) Model.STATION else Model.HOUSE_FLAT; else -> if (th.variant / 7 % 2 == 0) Model.HOUSE_A else Model.HOUSE_B }
-                put(md, m.s(th.w / 62f, th.h / 34f, th.d / 48f), wall, roof, bx, bz, flash = flash)
+                val mine = when (th.tier) { 0 -> Model.TENT; 1 -> Model.HUT; 3 -> Model.VILLA; else -> epoch(s, th) ?: md }
+                if (th.site < 1f) { k.set(m); put(Model.SCAFFOLD, k.s(th.w / 62f, .4f + .6f * th.site, th.d / 52f)); m.s(1f, .1f + .9f * th.site, 1f) }
+                put(mine, m.s(th.w / 62f, th.h / 34f, th.d / 48f), if (th.tier == 0) WHITE else wall, roof, bx, bz, flash = flash)
+                if (th.owned && th.alive) put(Model.TICKET, m.id().t(th.x + th.w * .28f, lift(th.x, th.y) + 15f, th.y + th.d * .5f + 3f).rz(.12f + .05f * sin(t * 3f + th.x)).s(1.3f), glow = .1f)
             }
-            Kind.BLOCK -> put(Model.BLOCK, m.s(th.w / 96f, th.h / 74f, th.d / 66f), wall, roof, bx, bz, flash = flash)
+            Kind.BUDE -> {
+                if (th.site < 1f) { k.set(m); put(Model.SCAFFOLD, k.s(th.w / 62f, .3f + .6f * th.site, th.d / 52f)); m.s(1f, .1f + .9f * th.site, 1f) }
+                val w = th.w / floatArrayOf(86f, 46f, 70f, 84f, 90f, 44f, 44f, 44f, 44f)[th.look]
+                m.s(w, w, w); if (th.look == 0) m.ry(t * if (hurt) 5f else .7f)
+                put(STALLS[th.look], m, bx = bx * .5f, bz = bz * .5f, flash = flash)
+            }
+            Kind.BLOCK -> { val old = epoch(s, th); if (old != null) put(old, m.s(th.w / 62f, th.h / 50f, th.d / 48f), wall, roof, bx, bz, flash = flash) else put(Model.BLOCK, m.s(th.w / 96f, th.h / 74f, th.d / 66f), wall, roof, bx, bz, flash = flash) }
             Kind.TOWER -> put(Model.TOWER, m.s(th.w / 74f, th.h / 155f, th.d / 60f), wall, roof, bx, bz, flash = flash)
-            else -> landmark(th, roof, t, bx, bz, flash)
+            else -> landmark(th, t, bx, bz, flash)
         }
         layer = 0
     }
 
-    private fun landmark(th: Thing, roof: Int, t: Float, bx: Float, bz: Float, flash: Float) {
+    /** Baustil vergangener Zeiten, null = Haeuser der Gegend. */
+    private fun epoch(s: Sim, th: Thing): Model? = when (s.level.style) {
+        Style.NEU -> null; Style.HUETTE -> if (th.variant % 4 == 0) Model.TENT else Model.HUT; Style.LEHM -> Model.HOUSE_FLAT; Style.LANGHAUS -> Model.LONGHOUSE; Style.FACHWERK -> Model.FACHWERK
+    }
+
+    private fun landmark(th: Thing, t: Float, bx: Float, bz: Float, flash: Float) {
         k.set(m)
-        when (th.variant % 4) {
-            0 -> put(Model.TV_TOWER, m, WHITE, roof, bx, bz, flash = flash)
-            1 -> {
-                put(Model.WHEEL_STAND, m, flash = flash)
-                val sp = if (th.hurt > 0f || !th.alive) 4f else .35f
-                put(Model.WHEEL, m.t(0f, 92f, 0f).rz(t * sp), flash = flash)
-                for (i in 0 until 12) { val a = t * sp + i * TAU / 12; put(Model.GONDOLA, m.set(k).t(cos(a) * 78f, 92f + sin(a) * 78f, 0f).rz(sin(t * 3f + i) * .12f), intArrayOf(0xD8222A, 0x2F86C0, 0xFFC91F, 0x5E9A45)[i % 4]) }
+        put(Model.SIGHT, m, bx = bx, bz = bz, flash = flash)
+        if (shot!!.sim.level.sight != Sight.CRANGE) return
+        val sp = if (th.hurt > 0f || !th.alive) 4f else .35f
+        put(Model.WHEEL, m.t(0f, 92f, 0f).rz(t * sp), flash = flash)
+        for (i in 0 until 12) { val a = t * sp + i * TAU / 12; put(Model.GONDOLA, m.set(k).t(cos(a) * 78f, 92f + sin(a) * 78f, 0f).rz(sin(t * 3f + i) * .12f), intArrayOf(0xD8222A, 0x2F86C0, 0xFFC91F, 0x5E9A45)[i % 4]) }
+    }
+
+    /** Zauber von oben: erst der Ring, dann der Aerger. */
+    private fun strikes(s: Sim, t: Float) {
+        for (q in s.strikes) {
+            val u = min(1f, q.age / q.delay); val y = lift(q.x, q.y); val c = q.kind.col and WHITE; val out = max(0f, q.age - q.delay) / .4f
+            if (!q.done) { put(Model.HOOP, m.id().t(q.x, y + 3f, q.y).s(q.r, 1f, q.r), c, glow = .5f + .4f * sin(t * 24f)); put(Model.HOOP, m.id().t(q.x, y + 3f, q.y).s(q.r * (1f - u) + 2f, 1f, q.r * (1f - u) + 2f), c, glow = .7f) }
+            when (q.kind) {
+                Magic.METEOR, Magic.FEUER -> if (!q.done) { val h = (1f - u) * 620f; put(Model.BOULDER, m.id().t(q.x + h * .3f, y + h + 10f, q.y - h * .2f).rx(t * 9f).rz(t * 6f).s(4.4f), if (q.kind == Magic.FEUER) 0xFF6A2E else 0x8A7468, glow = if (q.kind == Magic.FEUER) .4f else 0f); for (n in 1..5) put(Model.PUFF, m.id().t(q.x + (h + n * 26f) * .3f, y + h + 10f + n * 26f, q.y - (h + n * 26f) * .2f).s(24f - n * 3.6f), if (n < 3) 0xFFB02E else 0xFF6A2E, glow = .5f) }
+                Magic.FLUT -> for (n in 0..13) { val a = n * TAU / 14; val rr = if (q.done) q.r * (.3f + out * .8f) else q.r * (1.5f - u * .5f); put(Model.PUFF, m.id().t(q.x + cos(a) * rr, y + 6f + 26f * u * (1f - out), q.y + sin(a) * rr).s(17f * u * (1f - out * .8f) + .1f), if (n % 2 == 0) 0x4FB4E0 else 0xDDF3FB) }
+                Magic.EIS -> if (u > .6f || q.done) for (n in 0..6) { val a = n * 2.4f; val z = q.r * .13f * n; put(Model.CUBE, m.id().t(q.x + cos(a) * z, y + 14f * (1f - out), q.y + sin(a) * z).rz(cos(a) * .4f).rx(-sin(a) * .4f).s(9f, 60f * (u - .6f) * 2.5f * (1f - out) + .1f, 9f), 0xBFE9FA, glow = .2f) }
+                Magic.BLITZ -> if (!q.done && u > .5f) for (n in 0..2) put(Model.CUBE, m.id().t(q.x + sin(t * 40f + n * 2f) * q.r * .5f, y + 10f + n * 14f, q.y + cos(t * 37f + n) * q.r * .5f).s(4f), 0xFFF6B0, glow = 1f)
             }
-            2 -> put(Model.DOME, m, WHITE, roof, bx, bz, flash = flash)
-            else -> { put(Model.PEDESTAL, m); m.t(0f, 38f, 0f).s(4.4f); goat(0xE8B53A, if (th.hurt > 0f) 1f else 0f, t, 0f, false) }
         }
     }
 
+    /** Eine DLC-Hauptfigur anstelle des Sturms. */
+    private fun hero(h: Hero, s: Sim, sh: Shoot, dying: Float) {
+        val v = hypot(s.vx, s.vy); val t = sh.t; val hot = s.hero?.hot ?: 0f
+        if (v > 8f) { var d = (atan2(s.vx, s.vy) - heroYaw) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; heroYaw += d * min(1f, sh.dt * 10f) }
+        heroStep += v * sh.dt * .085f
+        val y = lift(s.x, s.y); val c = h.side.color and WHITE; val wild = s.frenzy > 0f
+        put(Model.HOOP, m.id().t(s.x, y + 2.4f, s.y).s(s.r, 1f, s.r), c, glow = .35f + .15f * sin(t * 5f))
+        if (wild || hot > 0f) for (i in 0..15) { val p = (t * 1.6f + i * .0625f) % 1f; val a = i * 2.4f + t * 3f; put(Model.PUFF, m.id().t(s.x + cos(a) * s.r * (.5f + p * .5f), y + p * 90f, s.y + sin(a) * s.r * (.5f + p * .5f)).s(9f * sin(p * 3.1f)), c, glow = .6f) }
+        val z = s.r / 33f * (1f + .12f * s.kick) * dying
+        m.id().t(s.x, y, s.y).ry(heroYaw).s(z); if (s.phase == Phase.LOST) m.rz(1.5f * min(1f, sh.endT * 3f))
+        val run = abs(sin(heroStep * 1.3f)) * min(1f, v / 80f); val g = sin(heroStep) * .8f
+        when (h) {
+            Hero.ZOMBIE -> { m.rz(sin(heroStep * .6f) * .14f).s(2.7f); put(Model.ZOMBIE, m, 0x7A3A4A, 0x3A2A22); put(Model.CROWN, m); put(Model.MOUTH_OPEN, m); limb(Model.LEG, -2.3f, 8f, 0f, g, 0f, 0x9FB08A); limb(Model.LEG, 2.3f, 8f, 0f, -g, 0f, 0x9FB08A); for (q in SIDE) limb(Model.ARM, q * 5f, 17f, 0f, -1.45f + .16f * sin(t * 5f + q), 0f, 0x7A3A4A) }
+            Hero.ZIEGE -> { put(Model.PENTAGRAM, k.set(m).t(0f, .8f, 0f).ry(t).s(27f)); m.t(0f, 3f * run, 0f).s(2.5f); goat(0x3A2430, if (wild || hot > 0f) 1f else 0f, t, heroStep, false); put(Model.DEMON_HORNS, j.set(m).t(0f, 25f, 11.4f)); for (q in SIDE) put(Model.EYE, j.set(m).t(q * 2.6f, 27.6f, 15f).s(1.5f), 0xFF3A1E, glow = 1f) }
+            Hero.HOERNCHEN -> { m.t(0f, run * 16f, 0f).s(3.9f); put(Model.SQUIRREL, m, 0xC8682E); put(Model.HELMET, m) }
+            Hero.SEUCHE -> { val w = sin(t * 6f) * .06f; m.s(2.5f * (1f + w), 2.5f * (1f - w * 2f), 2.5f * (1f + w)); put(Model.BLOB, m, c); for (q in 0..4) { val a = t * 1.4f + q * 1.257f; put(Model.PUFF, j.set(m).t(cos(a) * 17f, 14f + 5f * sin(t * 3f + q), sin(a) * 17f).s(2.6f), c) } }
+            Hero.LAMA -> { m.t(0f, 5f * run, 0f).s(1.95f); lama(0xE8C08A, heroStep, 0xD8322A); hats(s.hero?.hats ?: 0) ; if ((s.hero?.seen ?: 0f) > 0f) put(Model.TEAR, j.set(m).t(4.4f, 42f, 11f).s(1.6f)) }
+            Hero.RATTE -> { m.t(0f, 6f * run, 0f).s(4f); put(Model.RAT, m, 0x7A7484) }
+            Hero.VIRUS -> { m.t(0f, 38f + 7f * sin(t * 3f), 0f).ry(sin(t * 2f) * .2f).rz(sin(t * 4f) * .14f).s(3f * (1f + .05f * sin(t * 9f))); put(Model.VIRUS, m, c, 0xFFE45C) }
+            Hero.PILLE -> { m.t(0f, 8f * abs(sin(t * 7.2f)), 0f).rz(sin(t * 7.2f) * .16f).s(2.4f); put(Model.PILL, m, c); for (q in SIDE) put(Model.PUFF, j.set(m).t(q * 7.6f, 20f, 0f).s(1.6f, 3f, 3f), 0x2B2430); put(Model.HOOP, j.set(m).t(0f, 21f, 0f).rx(1.5708f).s(8f, 1f, 9.4f), 0x2B2430) }
+            Hero.REICHER -> { m.t(0f, 3f * run, 0f).s(2.8f); human(0x2B2430, 0xDCDCE4, heroStep, false, 0f, t); put(Model.RICH, m) }
+            Hero.REITER -> { m.t(0f, 8f * run, 0f).rx(sin(heroStep * 1.3f) * .07f).s(2.1f); put(Model.HORSE, m, 0xB03A3A, 0x2B2430); m.t(0f, 17f, -2f).s(.95f); put(Model.PERSON, m, 0x3A2430, 0x2B2430); put(Model.TROOP, m, 0xB03A3A); put(Model.MOUTH_OPEN, m) }
+            Hero.WERWOLF -> { m.t(0f, 7f * run, 0f).rx(.12f).s(2.8f); wolf(0x6E5A4A, heroStep, t, hot > 0f || wild) }
+            Hero.VAMPIR -> { m.t(0f, 6f + 3f * sin(t * 2.4f), 0f).rx(v / 900f).s(2.7f); put(Model.VAMP, m, WHITE, 0x1D1B26); for (q in 0..2) { val a = t * 2.6f + q * 2.1f; put(Model.BAT, j.set(m).t(cos(a) * 15f, 26f + 4f * sin(t * 4f + q), sin(a) * 15f).ry(-a).s(.55f, .55f * (.4f + abs(sin(t * 13f + q))), .55f)) } }
+        }
+    }
+    private fun wolf(fur: Int, step: Float, t: Float, howl: Boolean, ice: Float = 0f) {
+        if (howl) m.rx(-.5f); put(Model.WOLF, m, fur, ice = ice)
+        for (q in SIDE) { limb(Model.LEG, q * 2.4f, 8f, 0f, q * sin(step) * .9f, 0f, fur, 1f, ice); limb(Model.ARM, q * 5.6f, 17f, 0f, -.9f - .4f * sin(t * 9f + q), q * .4f, fur, 1.15f, ice) }
+    }
+    internal fun lama(coat: Int, step: Float, scarf: Int = 0, alpaca: Boolean = false, ice: Float = 0f) {
+        put(if (alpaca) Model.ALPACA else Model.LAMA, m, coat, ice = ice)
+        for (i in 0..3) { val q = if (i % 2 == 0) -1f else 1f; put(Model.GOAT_LEG, j.set(m).t(q * 3.4f, if (alpaca) 10.6f else 12.6f, if (i < 2) 4f else -8f).rx(sin(step + (if (i == 0 || i == 3) 0f else PI.toFloat())) * .55f).s(1.05f, if (alpaca) 1f else 1.18f, 1.05f), coat, ice = ice) }
+        if (scarf != 0) put(Model.HOOP, j.set(m).t(0f, 28f, 8.6f).rx(.2f).s(4.2f, 6f, 4.2f), scarf)
+    }
+    private fun hats(n: Int) { for (q in 0 until min(n, 12)) put(HATS[q % 3], j.set(m).t(sin(shot!!.t * 3f + q * .5f) * q * .14f, 43.4f + q * 3.2f, 8.4f).rz(sin(q * 2f) * .1f).s(.72f), HATCOL[q % HATCOL.size]) }
+
+    /** Knuddeliger Weltuntergang. n: wievielter Anfuehrer. */
+    internal fun chief(d: Doom, n: Int, t: Float, talk: Boolean) {
+        val c = (if (d.form == Form.REITER) intArrayOf(0x8AA06A, 0xD8524A, 0xF0EDE4, 0x5A5A6A)[n % 4] else if (n == 0) d.col else mix(d.col, 0xFFD3E6, .45f)) and WHITE; val c2 = mix(d.col, 0x2B2430, .35f)
+        val w = sin(t * (if (talk) 13f else 3f) + n) * (if (talk) .07f else .03f); m.rz(sin(t * 2.2f + n * 2f) * .07f)
+        when (d.form) {
+            Form.REITER -> { put(Model.HORSE, k.set(m).ry(1.05f), intArrayOf(0x2B2430, 0xB8402E, 0xE9E4DC, 0x8A7A6A)[n % 4], intArrayOf(0x5A5A6A, 0x3A1A1A, 0xB8B4AC, 0x4A3A2E)[n % 4]); m.t(-2f, 21f, 2f).s(.78f) }
+            Form.SCHLANGE -> for (q in 0..8) put(Model.PUFF, j.set(m).t(sin(t * 2.4f + q * .7f) * 9f, 6f + abs(sin(t * 1.6f + q * .6f)) * 6f, -12f - q * 8f).s(9.4f - q * .8f), if (q % 2 == 0) c else c2)
+            Form.KRAKE -> for (q in 0..5) for (u in 1..5) { val a = -1.1f + q * .44f + PI.toFloat() * .5f; val z = 11f + u * 4.6f; put(Model.PUFF, j.set(m).t(cos(a) * z, 3f + abs(sin(t * 3f + q + u * .5f)) * u * 2.2f, sin(a) * z * .8f).s(4.4f - u * .5f), if (u % 2 == 0) c2 else c) }
+            Form.DREIBEIN -> { for (q in 0..2) { val a = q * 2.094f + .5f; put(Model.CUBE, j.set(m).t(cos(a) * 14f, 16f, sin(a) * 14f).rz(-cos(a) * .34f).rx(sin(a) * .34f).s(2.4f, 36f, 2.4f), 0xC9D2D6) }; m.t(0f, 30f + 2f * sin(t * 3f), 0f) }
+            Form.KOMET, Form.VOGEL, Form.FENSTER -> m.t(0f, 9f + 4f * sin(t * 2.6f + n), 0f)
+            else -> {}
+        }
+        m.s(1f + w, 1f - w, 1f + w); put(Model.DOOMLING, m, c); put(GEARS[d.form.ordinal], m, c, c2)
+        if (d.form == Form.VOGEL) for (q in SIDE) put(Model.WING, j.set(m).t(q * 14f, 18f, -3f).rz(q * (1.9f + .5f * sin(t * 12f))).s(3.4f, 3f, 3f), WHITE)
+    }
+    private fun mix(a: Int, b: Int, u: Float): Int { val h = { q: Int -> ((a shr q and 255) * (1 - u) + (b shr q and 255) * u).toInt() shl q }; return h(16) or h(8) or h(0) }
+
     /** Ziege ab aktueller Matrix m. laugh 0..1, step = Schrittphase. */
-    private fun goat(coat: Int, laugh: Float, t: Float, step: Float, shades: Boolean, look: Float = 0f, ice: Float = 0f, pose: Float = .45f) {
+    internal fun goat(coat: Int, laugh: Float, t: Float, step: Float, shades: Boolean, look: Float = 0f, ice: Float = 0f, pose: Float = .45f) {
         val ha = if (laugh > 0f) abs(sin(t * 15f)) else 0f
         j.set(m)
         put(Model.GOAT_BODY, j.t(0f, ha * 1.4f, 0f).s(1f + ha * .05f, 1f - ha * .07f, 1f), coat, ice = ice)
@@ -297,9 +416,9 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         put(Model.GOAT_JAW, j.t(if (laugh > 0f) 0f else sin(t * 7f) * .7f, -2.6f, 1.6f).rx(open), coat, ice = ice)
     }
 
-    private fun limb(md: Model, x: Float, y: Float, z: Float, rx: Float, rz: Float, col: Int, scale: Float = 1f, ice: Float = 0f) = put(md, j.set(m).t(x, y, z).rz(rz).rx(rx).s(scale), col, ice = ice)
+    internal fun limb(md: Model, x: Float, y: Float, z: Float, rx: Float, rz: Float, col: Int, scale: Float = 1f, ice: Float = 0f) = put(md, j.set(m).t(x, y, z).rz(rz).rx(rx).s(scale), col, ice = ice)
 
-    private fun human(shirt: Int, hair: Int, step: Float, wild: Boolean, ice: Float, t: Float, flail: Boolean = false) {
+    internal fun human(shirt: Int, hair: Int, step: Float, wild: Boolean, ice: Float, t: Float, flail: Boolean = false) {
         val th = shot!!.sim.level.region.theme
         put(if (th == Theme.HOELLE) Model.DEVIL else Model.PERSON, m, if (th == Theme.MOND) 0xF4F4F8 else shirt, hair, ice = ice)
         if (th == Theme.SUESS && hair == HAIR[0]) put(Model.CHEF, m)
@@ -310,7 +429,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         for (s in floatArrayOf(-1f, 1f)) if (wild) limb(Model.ARM, s * 5f, 17f, 0f, sin(t * 19f + s) * .3f, s * (2.6f + .35f * sin(t * 23f + s * 2)), shirt, ice = ice) else limb(Model.ARM, s * 5.4f, 17f, 0f, -s * g, s * .16f, shirt, ice = ice)
     }
 
-    private fun kid(shirt: Int, t: Float, step: Float) {
+    internal fun kid(shirt: Int, t: Float, step: Float) {
         put(Model.KID, m, shirt)
         put(Model.PROPELLER, j.set(m).t(0f, 26f, 0f).ry(t * 16f))
         val g = sin(step) * .9f
@@ -318,10 +437,11 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         for (s in floatArrayOf(-1f, 1f)) limb(Model.ARM, s * 4f, 11.4f, 0f, 0f, s * (2.4f + .4f * sin(t * 14f + s)), shirt, .8f)
     }
 
-    private fun actor(a: Actor, s: Sim, sh: Shoot) {
-        val t = sh.t; val icy = a.frozen > 0f; val v = hypot(a.vx, a.vy)
-        val aim = if (v > 3f) atan2(a.vx, a.vy) else if (a.who == Who.SITTER || a.laugh > 0f) 0f else a.yaw
-        if (!icy) { var dy = (aim - a.yaw) % TAU; if (dy > PI) dy -= TAU; if (dy < -PI) dy += TAU; a.yaw += dy * min(1f, sh.dt * 9f); a.step += v * sh.dt * .22f }
+    internal fun actor(a: Actor, s: Sim, sh: Shoot) {
+        val t = sh.t; val icy = a.frozen > 0f; val v = hypot(a.vx, a.vy); val ice = if (icy) 1f else 0f
+        val star = sh.reel?.debut?.who === a
+        val aim = if (v > 3f) atan2(a.vx, a.vy) else if (a.who == Who.SITTER || a.laugh > 0f || a.who == Who.DOOM) 0f else a.yaw
+        if (star) a.yaw = stage.facing else if (!icy) { var dy = (aim - a.yaw) % TAU; if (dy > PI) dy -= TAU; if (dy < -PI) dy += TAU; a.yaw += dy * min(1f, sh.dt * 9f); a.step += v * sh.dt * .22f }
         val hop = if (v > 40f && !icy) abs(sin(a.step)) * 3.4f else 0f
         m.id().t(a.x, lift(a.x, a.y) + hop, a.y)
         if (icy) m.t(sin(t * 60f) * .5f, 0f, 0f)
@@ -330,9 +450,26 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         if (giant && a.who <= Who.GOAT) m.s(1f + 1.1f * min(1f, min((Event.GIANT.length - s.eventLeft) * 4f, s.eventLeft * 4f)))
         // Disco: alle drehen sich und huepfen im Takt
         val disco = s.event == Event.DISCO && !icy && a.who != Who.TRUCK
-        if (disco) m.t(0f, abs(sin(t * 7.2f + a.variant % 2 * .4f)) * 9f, 0f).ry(sin(t * 3.6f + a.variant) * 2.4f).rz(sin(t * 7.2f) * .16f)
+        if (a.high > 0f && !icy && !disco && a.who == Who.PERSON) m.t(0f, abs(sin(t * 8f + a.variant)) * 7f, 0f).ry(t * 5f)
+        if (disco && a.who < Who.TORNADO) m.t(0f, abs(sin(t * 7.2f + a.variant % 2 * .4f)) * 9f, 0f).ry(sin(t * 3.6f + a.variant) * 2.4f).rz(sin(t * 7.2f) * .16f)
         when (a.who) {
             Who.BOSS -> boss(a, s, t)
+            Who.LAMA -> { m.t(0f, abs(sin(a.step)) * 2f, 0f).s(1.15f); val det = a.loot < 0; lama(if (det) 0x8A6A4C else 0xE8C08A, a.step, if (det) 0x2F6EB0 else 0xD8322A, false, ice); if (det) put(Model.SHADES, j.set(m).t(0f, 34.6f, 3f).s(.9f)) else hats(a.loot) }
+            Who.RATTE -> { m.t(0f, abs(sin(a.step * 1.3f)) * 3f, 0f).s(1.35f); put(Model.RAT, m, intArrayOf(0x7A7484, 0x5E5866, 0x8A7466)[a.variant % 3], ice = ice) }
+            Who.VIRUS -> { m.t(0f, 20f + 5f * sin(t * 3.4f + a.variant), 0f).rz(sin(t * 5f + a.variant) * .2f).s(1.15f); put(Model.VIRUS, m, Side.VIREN.color and WHITE, 0xFFE45C, ice = ice) }
+            Who.PILLE -> { m.t(0f, abs(sin(t * 7.2f + a.variant)) * 6f, 0f).rz(sin(t * 7.2f + a.variant) * .2f); put(Model.PILL, m, intArrayOf(0xF06FD0, 0x5ED0E8, 0xFFC93A)[a.variant % 3], ice = ice) }
+            Who.WOLF -> { m.t(0f, hop, 0f).s(1.35f); wolf(intArrayOf(0x6E5A4A, 0x5A5A66, 0x8A6A4A)[a.variant % 3], a.step, t, false, ice) }
+            Who.VAMP -> { m.t(0f, 4f + 2f * sin(t * 2.6f + a.variant), 0f).s(1.25f); put(Model.VAMP, m, WHITE, 0x1D1B26, ice = ice) }
+            Who.REICHER -> { m.s(1.25f); human(0x2B2430, 0xDCDCE4, a.step, false, ice, t); put(Model.RICH, m, ice = ice) }
+            Who.SOLDAT -> { human(if (a.loot == 0) 0xC2392E else 0x2F6EB0, 0x5A3A24, a.step, false, ice, t); put(Model.TROOP, m, if (a.loot == 0) 0xC2392E else 0x2F6EB0, ice = ice) }
+            Who.WACHE -> { val e = s.level.era; human(if (e?.old == true) 0xC9A878 else 0xE8832A, HAIR[a.variant / 5 % HAIR.size], a.step, false, ice, t); put(if (e == Era.STEINZEIT) Model.CLUB else if (e?.old == true) Model.SPEAR else Model.SLING, m, WHITE, if (a.variant % 2 == 0) 0xB8322A else 0x2F6EB0, ice = ice) }
+            Who.BUERGER -> { val b = a.loot; human(intArrayOf(0x4FB4E0, 0xF4F7F8, 0xB8322A, 0x7DB356)[b], HAIR[a.variant / 5 % HAIR.size], a.step, false, ice, t); if (b == 1) put(Model.COAT, m) else put(Model.BASKET, m, if (b == 3) 0x9A6A3C else 0xB8C2C8, if (b == 3) 0xF08A24 else 0x4FB4E0); if (b == 2) put(Model.FIRE_HAT, m) }
+            Who.TIER -> { val md = (if (s.level.old) FARM else ZOO)[a.variant % 4]; val x = a.variant / 4 % 3
+                m.s(if (md == Model.ELEPHANT) 1.25f else 1.15f)
+                put(md, m, when (md) { Model.DOG -> intArrayOf(0xB98A5E, 0x4A3A30, 0xE8D8C0)[x]; Model.PIG -> 0xF7B0BC; Model.HORSE -> intArrayOf(0x8A5A3A, 0x3A2E2A, 0xE0D4C4)[x]; Model.ELEPHANT -> 0x9A9FA8; Model.LION -> 0xE0A84A; Model.GIRAFFE -> 0xF0C466; else -> WHITE }, when (md) { Model.DOG -> 0x5A3A26; Model.LION -> 0x9A5426; else -> 0x2B2430 }, ice = ice)
+                if (a.cursed) { put(Model.HOOP, j.set(m).t(0f, 1.4f, 0f).s(16f, 1f, 16f), 0xFF3A1E, glow = .8f); for (q in 0..1) put(Model.FLAME, k.set(m).t(0f, 12f, -7f + q * 9f).s(.5f)) } }
+            Who.TORNADO -> {}
+            Who.DOOM -> { val d = s.level.doom!!; k.set(m); val base = Aff().set(m); val hit = if (a.laugh > 0f) sin(t * 50f) * 3f else 0f; for (n in d.tale.chiefs.indices.reversed()) { m.set(base); if (n == 0) m.t(hit, 0f, 0f).s(4.1f) else m.t((if (n % 2 == 1) 1f else -1f) * (74f + n * 8f), 0f, -26f + n * 14f).s(2.3f); chief(d, n, t, n == 0 && a.bite > 1.4f) } }
             Who.SCHURKE -> a.film?.let { m.s(1f + .03f * sin(t * 8f)).rz(if (a.laugh > .1f) sin(t * 40f) * .12f else 0f); villain(it, a, t) }
             Who.ZOMBIE -> { m.rz(sin(a.step * .7f + a.variant) * .14f).s(1.08f); put(Model.ZOMBIE, m, s.shirt(a.variant), HAIR[a.variant / 5 % HAIR.size], ice = if (icy) 1f else 0f); put(Model.MOUTH_OPEN, m); val g = sin(a.step) * .5f
                 limb(Model.LEG, -2.3f, 8f, 0f, g, 0f, 0x9FB08A); limb(Model.LEG, 2.3f, 8f, 0f, -g, 0f, 0x9FB08A); for (q in floatArrayOf(-1f, 1f)) limb(Model.ARM, q * 5f, 17f, 0f, -1.45f + .12f * sin(t * 4f + q + a.variant), 0f, s.shirt(a.variant)) }
@@ -362,7 +499,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             }
         }
         if (a.who == Who.PERSON && a.sick > 0f) { val u = (t * .7f + a.variant * .1f) % 1f; put(Model.PUFF, k.id().t(a.x + 4f, lift(a.x, a.y) + 34f + u * 16f, a.y).s(5f * sin(u * 3.1f)), Side.SEUCHE.color) }
-        if (icy) { layer = 1; m.id().t(a.x, lift(a.x, a.y), a.y).ry(a.yaw); if (a.who == Who.TRUCK) m.s(2.6f, 1.5f, 2.8f) else if (a.who == Who.BOSS) m.s(4.6f); put(Model.ICE_CUBE, m); layer = 0 }
+        if (icy) { layer = 1; m.id().t(a.x, lift(a.x, a.y), a.y).ry(a.yaw); if (a.who == Who.DOOM) m.s(9f, 8f, 9f) else if (a.who == Who.TRUCK) m.s(2.6f, 1.5f, 2.8f) else if (a.who == Who.BOSS) m.s(4.6f); put(Model.ICE_CUBE, m); layer = 0 }
     }
 
     /** Endgegner: bekannte Gesichter, viel zu gross. */
@@ -381,12 +518,25 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             Boss.HAI -> { m.t(0f, 58f, 0f).rx(sin(t * 3f) * .1f).s(3.9f); put(Model.SHARK, m); put(Model.SHADES, j.set(m).t(0f, 3f, 13f).s(1.3f)); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.1f + .4f * abs(sin(t * 5f)))) }
             Boss.MANN -> { m.t(0f, 6f + 4f * sin(t * 2f), 0f).s(4.4f); put(Model.SITTER, m); layer = 1; put(Model.GLASS_BOWL, j.set(m).t(0f, 1.6f, -1f)); layer = 0 }
             Boss.OMA -> { m.s(4.8f); oma(t) ; for (q in floatArrayOf(-1f, 1f)) put(Model.TEAR, j.set(m).t(q * 3f, 28.6f, 1f).s(1.4f, 3f, 1.4f), 0xD8222A) }
+            Boss.MAMMUT -> { m.s(4f); put(Model.ELEPHANT, m, 0x8A5A3A); put(Model.TUSKS, m) }
+            Boss.RA -> { m.s(4.6f); human(0xF4EFE2, 0x2F6FB0, a.step * .4f, false, 0f, t); put(Model.SUN_DISC, m) }
+            Boss.ZEUS -> { m.s(4.6f); human(0xF7F4EA, 0xF4F7F8, a.step * .4f, true, 0f, t); put(Model.BEARD, m, 0xF4F7F8); put(Model.BOLT, j.set(m).t(11f, 26f, 5f).rz(-.4f + .2f * sin(t * 5f)).s(.8f), glow = .3f) }
+            Boss.JUPITER -> { m.s(4.6f); human(0xB8322A, 0x9A6A3C, a.step * .4f, false, 0f, t); put(Model.BEARD, m, 0x9A6A3C); put(Model.LAUREL, m); put(Model.BOLT, j.set(m).t(9f, 12f, 5f).s(.6f), glow = .3f) }
+            Boss.THOR -> { m.s(4.6f); human(0x4A5A7A, 0xE0A23C, a.step * .4f, false, 0f, t); put(Model.BEARD, m, 0xE0A23C); put(Model.WING_HELM, m); put(Model.HAMMER, j.set(m).t(11f, 18f, 5f).rz(-.5f).rx(sin(t * 6f) * .5f).s(.75f)) }
+            Boss.PESTDOKTOR -> { m.s(4.6f); human(0x2B2430, 0x2B2430, a.step * .4f, false, 0f, t); put(Model.BEAK, m) }
+            Boss.FEDERSCHLANGE -> { m.ry(sin(t * 3f) * .2f).s(4.4f); put(Model.SNAKE, m, 0x3FA66A); put(Model.FEATHERS, m) }
+            Boss.GUILLOTINE -> { m.t(0f, abs(sin(t * 5f)) * 10f, 0f).s(3.1f); put(Model.GUILLOTINE, m) }
+            Boss.SHERIFF -> { m.s(4.6f); human(0x8A5A3A, 0x5B3C2C, a.step * .4f, false, 0f, t); put(Model.STAR, m, 0x6A4630) }
+            Boss.DETEKTIV -> { m.s(4.6f); human(0x9A7A52, 0x5B3C2C, a.step * .4f, false, 0f, t); put(Model.SLEUTH, m) }
+            Boss.BULLE -> { m.rx(.1f * sin(t * 6f)).s(4.4f); put(Model.COW, m); put(Model.BULL_HORNS, m) }
+            Boss.GRENZER -> { m.s(4.6f); human(0x6A7A6A, 0x5B3C2C, a.step * .4f, false, 0f, t); put(Model.COP, m); put(Model.TICKET, j.set(m).t(8f, 17f, 6f).ry(-.3f).s(.6f)) }
+            Boss.KI -> { m.t(0f, 10f + 6f * sin(t * 2f), 0f).s(3.6f); put(Model.SCREEN, m, glow = if (sin(t * 31f) > .8f) .2f else 0f) }
             Boss.MASCHINE -> { m.t(sin(t * 47f) * 2f, 46f, cos(t * 41f) * 2f).s(4.9f); put(Model.WASHER, m); for (q in floatArrayOf(-1f, 1f)) { put(Model.EYE, k.set(m).t(q * 3.6f, 11f, 5f).s(2.9f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) } }
         }
     }
 
     /** Gerader Stab zwischen zwei Punkten. */
-    private fun bar(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, w: Float, col: Int, glow: Float = 0f) {
+    internal fun bar(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, w: Float, col: Int, glow: Float = 0f) {
         val dx = x1 - x0; val dy = y1 - y0; val dz = z1 - z0; val l = sqrt(dx * dx + dy * dy + dz * dz)
         put(Model.CUBE, k.id().t((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).ry(atan2(dx, dz)).rx(-kotlin.math.asin(dy / l)).s(w, w, l), col, glow = glow)
     }
@@ -417,34 +567,60 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         for (o in s.orbs) if (seen(o.x, o.y)) put(Model.DNA, m.id().t(o.x, 10f + 5f * sin(t * 3f + o.x), o.y).ry(t * 2.4f).s(1.5f * min(1f, o.age * 4f)), glow = .15f)
     }
 
-    /** Die zwanzig Filmschurken. Ausgangsmatrix steht am Boden, Blick nach +z. */
+    /** Filmschurken. Kollegen mit derselben Figur unterscheiden sich in der Farbe. Ausgangsmatrix steht am Boden, Blick nach +z. */
     private fun villain(f: Film, a: Actor, t: Float) {
         val bob = abs(sin(a.step))
-        when (f) {
-            Film.NACHBAR -> { m.s(2.3f).rz(sin(t * 1.6f) * .1f); put(Model.ZOMBIE, m, 0x3A3A46, 0x9A8F86); put(Model.MOUTH_OPEN, m); for (q in floatArrayOf(-1f, 1f)) { limb(Model.LEG, q * 2.3f, 8f, 0f, q * sin(a.step) * .4f, 0f, 0x55555F); limb(Model.ARM, q * 5f, 17f, 0f, -1.4f + .1f * sin(t * 3f + q), 0f, 0x3A3A46) } }
-            Film.BAER -> { m.t(0f, bob * 7f, 0f).rz(sin(t * 31f) * .05f).s(2.2f); put(Model.BEAR, m, 0x7A4A2A) }
-            Film.REIFEN -> { m.t(0f, 28f, 0f).ry(1.5708f).rz(-t * 5f).s(2f); put(Model.TIRE, m); m.id().t(a.x, 30f, a.y).ry(a.yaw + 1.5708f); for (q in floatArrayOf(-1f, 1f)) { put(Model.EYE, k.set(m).t(q * 7f, 6f, 10f).s(6f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) } }
-            Film.GELEE -> { val w = sin(t * 4f) * .1f; put(Model.BLOB, m.s(1.9f * (1f + w), 1.9f * (1f - w), 1.9f * (1f + w)), 0xE0506E) }
-            Film.SCHLANGE -> put(Model.SNAKE, m.ry(sin(t * 5f) * .18f).s(2.2f), 0x5E8C3A)
-            Film.KUSCHEL -> { m.t(0f, bob * 9f, 0f).s(1.8f); put(Model.CRITTER, m, 0x5E9A45) }
-            Film.SPINNE -> put(Model.SPIDER, m.t(0f, abs(sin(t * 9f)) * 2f, 0f).s(2f), 0x4A3A56)
-            Film.PUPPE -> { m.s(1.7f); human(0xD8222A, 0xE0602A, a.step, true, 0f, t); m.t(0f, 4.4f, 0f); put(Model.BROW, j.set(m).t(-2.4f, 19.6f, 6f).rz(-.5f).s(2f)); put(Model.BROW, j.set(m).t(2.4f, 19.6f, 6f).rz(.5f).s(2f)) }
-            Film.FLIEGE -> { m.t(0f, 36f + sin(t * 7f) * 6f, 0f).s(2.4f); put(Model.FLY_BODY, m); for (q in floatArrayOf(-1f, 1f)) put(Model.FLY_WING, j.set(m).t(q * 2f, 3.4f, 0f).ry(-q * .7f).rz(q * (.5f + .6f * sin(t * 70f)))) }
-            Film.ECHSE -> { m.rz(sin(a.step * .5f) * .08f).s(3f); put(Model.KAIJU, m, 0x4F6F56); if (sin(t * 1.3f) > .6f) for (n in 0..3) put(Model.PUFF, k.set(m).t(0f, 32f, 14f + n * 6f).s(2.4f + n * 1.4f), 0x9FE8FF, glow = .6f) }
-            Film.CAMPER -> { m.s(2.4f); human(0x4A5A46, 0x2B2430, a.step, false, 0f, t); put(Model.MASK, m) }
-            Film.MUTTI -> { m.s(2.5f).rz(sin(t * 3f) * .06f); oma(t); for (q in floatArrayOf(-1f, 1f)) put(Model.TEAR, j.set(m).t(q * 3f, 17f, 6f).s(1f, 1.6f, 1f), 0x8FB56A) }
-            Film.SPRITZE -> { m.s(2.2f); human(0xF4F7F8, 0x2B2430, a.step, false, 0f, t); put(Model.COAT, m) }
-            Film.WALDGEIST -> { m.t(0f, 8f + 5f * sin(t * 2.2f), 0f).s(2.3f); put(Model.DEVIL, m, 0x5A4A3A, 0x2A1C1C); put(Model.MOUTH_OPEN, m); for (q in floatArrayOf(-1f, 1f)) limb(Model.ARM, q * 5f, 17f, 0f, sin(t * 9f + q) * .5f, q * 2f, 0x5A4A3A) }
-            Film.HAI -> { m.t(0f, 30f + sin(t * 3f) * 4f, 0f).ry(sin(t * 6f) * .16f).s(2f); put(Model.SHARK, m); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.1f + .4f * abs(sin(t * 6f)))) }
-            Film.FLUGHAI -> { for (n in 0..7) { val an = t * 9f + n * .8f; put(Model.PUFF, k.set(m).t(cos(an) * (6f + n * 2.4f), 4f + n * 7f, sin(an) * (6f + n * 2.4f)).s(7f + n), 0xDDE6EA) }; m.t(0f, 66f, 0f).ry(t * 4f).rz(.3f).s(1.8f); put(Model.SHARK, m); put(Model.SHADES, j.set(m).t(0f, 3f, 13f).s(1.3f)); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.3f)) }
-            Film.MARS -> { put(Model.MARTIAN, m.t(0f, bob * 3f, 0f).s(2.2f)) }
-            Film.CLOWN -> { m.t(0f, bob * 5f, 0f).s(2.3f); human(0x5CB8A8, 0xF4EFE2, a.step, true, 0f, t); put(Model.CLOWN, m) }
-            Film.PULLI -> { m.s(2.3f); human(0xC2303E, 0x5B3C2C, a.step, false, 0f, t); put(Model.CLAWS, m) }
-            Film.TOMATE -> { m.t(0f, bob * 12f, 0f).rx(sin(a.step) * .3f).s(1.9f); put(Model.TOMATO, m) }
+        val c = TINTS[f.ordinal * 5 % TINTS.size]; val first = f.ordinal < 20
+        fun own(q: Int) = if (first) q else c
+        when (f.look) {
+            Look.ZOMBIE -> { m.s(2.3f).rz(sin(t * 1.6f) * .1f); put(Model.ZOMBIE, m, own(0x3A3A46), HAIR[f.ordinal % HAIR.size]); put(Model.MOUTH_OPEN, m); for (q in floatArrayOf(-1f, 1f)) { limb(Model.LEG, q * 2.3f, 8f, 0f, q * sin(a.step) * .4f, 0f, 0x55555F); limb(Model.ARM, q * 5f, 17f, 0f, -1.4f + .1f * sin(t * 3f + q), 0f, own(0x3A3A46)) } }
+            Look.BAER -> { m.t(0f, bob * 7f, 0f).rz(sin(t * 31f) * .05f).s(2.2f); put(Model.BEAR, m, own(0x7A4A2A)) }
+            Look.REIFEN -> { m.t(0f, 28f, 0f).ry(1.5708f).rz(-t * 5f).s(2f); put(Model.TIRE, m); m.id().t(a.x, 30f, a.y).ry(a.yaw + 1.5708f); for (q in floatArrayOf(-1f, 1f)) { put(Model.EYE, k.set(m).t(q * 7f, 6f, 10f).s(6f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) } }
+            Look.GLIBBER -> { val w = sin(t * 4f) * .1f; put(Model.BLOB, m.s(1.9f * (1f + w), 1.9f * (1f - w), 1.9f * (1f + w)), own(0xE0506E)) }
+            Look.SCHLANGE -> put(Model.SNAKE, m.ry(sin(t * 5f) * .18f).s(2.2f), own(0x5E8C3A))
+            Look.KUSCHEL -> { m.t(0f, bob * 9f, 0f).s(1.8f); put(Model.CRITTER, m, own(0x5E9A45)) }
+            Look.SPINNE -> put(Model.SPIDER, m.t(0f, abs(sin(t * 9f)) * 2f, 0f).s(2f), own(0x4A3A56))
+            Look.PUPPE -> { m.s(1.7f); human(0xD8222A, 0xE0602A, a.step, true, 0f, t); m.t(0f, 4.4f, 0f); put(Model.BROW, j.set(m).t(-2.4f, 19.6f, 6f).rz(-.5f).s(2f)); put(Model.BROW, j.set(m).t(2.4f, 19.6f, 6f).rz(.5f).s(2f)) }
+            Look.FLIEGE -> { m.t(0f, 36f + sin(t * 7f) * 6f, 0f).s(2.4f); put(Model.FLY_BODY, m); for (q in floatArrayOf(-1f, 1f)) put(Model.FLY_WING, j.set(m).t(q * 2f, 3.4f, 0f).ry(-q * .7f).rz(q * (.5f + .6f * sin(t * 70f)))) }
+            Look.ECHSE -> { m.rz(sin(a.step * .5f) * .08f).s(3f); put(Model.KAIJU, m, own(0x4F6F56)); if (sin(t * 1.3f) > .6f) for (n in 0..3) put(Model.PUFF, k.set(m).t(0f, 32f, 14f + n * 6f).s(2.4f + n * 1.4f), 0x9FE8FF, glow = .6f) }
+            Look.MASKE -> { m.s(2.4f); human(own(0x4A5A46), 0x2B2430, a.step, false, 0f, t); put(Model.MASK, m) }
+            Look.OMA -> { m.s(2.5f).rz(sin(t * 3f) * .06f); oma(t); for (q in floatArrayOf(-1f, 1f)) put(Model.TEAR, j.set(m).t(q * 3f, 17f, 6f).s(1f, 1.6f, 1f), 0x8FB56A) }
+            Look.FORSCHER -> { m.s(2.2f); human(0xF4F7F8, 0x2B2430, a.step, false, 0f, t); put(Model.COAT, m) }
+            Look.GEIST -> if (f == Film.VIDEOSPUK) { m.t(sin(t * 31f) * .6f, 0f, 0f).s(2.4f); human(0xF4F7F8, 0x14121A, a.step * .4f, false, 0f, t); put(Model.PUFF, k.set(m).t(0f, 22f, 3.4f).s(5.6f, 7.4f, 4f), 0x14121A); put(Model.PUFF, k.set(m).t(0f, 14f, 5f).s(4.4f, 7f, 2f), 0x14121A); put(Model.EYE, k.set(m).t(2.2f, 22f, 7.4f).s(1.5f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.5f)) } else { m.t(0f, 8f + 5f * sin(t * 2.2f), 0f).s(2.3f); put(Model.DEVIL, m, own(0x5A4A3A), 0x2A1C1C); put(Model.MOUTH_OPEN, m); for (q in floatArrayOf(-1f, 1f)) limb(Model.ARM, q * 5f, 17f, 0f, sin(t * 9f + q) * .5f, q * 2f, 0x5A4A3A) }
+            Look.HAI -> { m.t(0f, 30f + sin(t * 3f) * 4f, 0f).ry(sin(t * 6f) * .16f).s(2f); put(Model.SHARK, m); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.1f + .4f * abs(sin(t * 6f)))) }
+            Look.FLUGHAI -> { for (n in 0..7) { val an = t * 9f + n * .8f; put(Model.PUFF, k.set(m).t(cos(an) * (6f + n * 2.4f), 4f + n * 7f, sin(an) * (6f + n * 2.4f)).s(7f + n), 0xDDE6EA) }; m.t(0f, 66f, 0f).ry(t * 4f).rz(.3f).s(1.8f); put(Model.SHARK, m); put(Model.SHADES, j.set(m).t(0f, 3f, 13f).s(1.3f)); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.3f)) }
+            Look.MARS -> { put(Model.MARTIAN, m.t(0f, bob * 3f, 0f).s(2.2f)) }
+            Look.CLOWN -> { m.t(0f, bob * 5f, 0f).s(2.3f); human(0x5CB8A8, 0xF4EFE2, a.step, true, 0f, t); put(Model.CLOWN, m) }
+            Look.PULLI -> { m.s(2.3f); human(0xC2303E, 0x5B3C2C, a.step, false, 0f, t); put(Model.CLAWS, m) }
+            Look.VAMPIR -> { m.t(0f, 5f + 3f * sin(t * 2.4f), 0f).s(2.3f); put(Model.VAMP, m, WHITE, HAIR[f.ordinal % HAIR.size]); for (n in 0..1) put(Model.BAT, j.set(m).t(cos(t * 3f + n * 3.1f) * 14f, 28f, sin(t * 3f + n * 3.1f) * 14f).s(.5f, .5f * (.4f + abs(sin(t * 14f))), .5f)) }
+            Look.WERWOLF -> { m.t(0f, bob * 5f, 0f).s(2.2f); wolf(0x7A5A44, a.step, t, false) }
+            Look.AFFE -> { m.t(0f, bob * 6f, 0f).s(3f); put(Model.BEAR, m.rx(-.5f), if (f == Film.AFFENKOENIG) 0x3A322E else 0x4A4038); if (f == Film.ROBOGORILLA) put(Model.PUFF, j.set(m).t(0f, 25f, 13f).s(9.6f), 0xC9D2D6) }
+            Look.RIESE -> { m.s(3.9f); human(c, HAIR[f.ordinal % HAIR.size], a.step * .5f, true, 0f, t); if (f == Film.WISCHMOPP) put(Model.PLANK, j.set(m).t(8f, 17f, 6f).rz(1.4f).s(1.4f, .7f, .5f), 0x9A6A3C) }
+            Look.NAGER -> { m.t(0f, bob * 6f, 0f).s(2.7f); put(Model.RAT, m, c) }
+            Look.SCHAF -> { m.t(0f, bob * 5f, 0f).s(2.7f); put(Model.SHEEP, m); for (q in SIDE) put(Model.EYE, j.set(m).t(q * 1.8f, 15.4f, 12.8f).s(1.2f), 0xFF3A1E, glow = 1f) }
+            Look.SCHWEIN -> { m.t(0f, bob * 3f, 0f).s(3.1f); put(Model.PIG, m, 0x8A6A58); for (q in SIDE) put(Model.HAT_TOP, j.set(m).t(q * 3f, 9f, 12f).rx(-1f).s(.24f, 1f, .24f), 0xFFF6E4) }
+            Look.VOGEL -> { m.t(0f, 8f + bob * 6f, 0f).s(2.3f); put(Model.PENGUIN, m); put(Model.FEATHERS, j.set(m).t(0f, -6f, -5f)); for (q in SIDE) limb(Model.WING, q * 7f, 15f, 0f, 0f, q * (1.3f + .7f * sin(t * 15f)), c, 1.6f) }
+            Look.FISCHMANN -> { m.s(2.3f); put(Model.ZOMBIE, m, 0x4E8A6A, 0x3F7A5A); put(Model.MOUTH_OPEN, m); put(Model.FEATHERS, j.set(m).t(0f, 2f, -5f).s(.8f)); for (q in SIDE) { limb(Model.LEG, q * 2.3f, 8f, 0f, q * sin(a.step) * .5f, 0f, 0x6AA88A, 1.2f); limb(Model.ARM, q * 5f, 17f, 0f, -1f, q * .5f, 0x4E8A6A, 1.2f) } }
+            Look.KRAKE -> { m.t(0f, 10f, 0f); squid(t * .8f, false, 1.4f) }
+            Look.DOPPELHAI -> { m.t(0f, 30f + sin(t * 3f) * 4f, 0f).s(1.9f); for (q in SIDE) { put(Model.SHARK, k.set(m).t(q * 5f, 0f, 0f).ry(q * (.35f + .1f * sin(t * 5f + q)))); put(Model.SHARK_JAW, k.t(0f, -4.6f, 8f).rx(.1f + .4f * abs(sin(t * 6f + q)))) } }
+            Look.PFLANZE -> { m.s(2.2f).rz(sin(t * 3f) * .1f); put(Model.CACTUS, m, if (f == Film.KAROTTE) 0xF08A24 else if (f == Film.PILZMANN) 0xD8C8B0 else 0x5E9A45); for (q in SIDE) { put(Model.EYE, k.set(m).t(q * 3f, 25f, 5f).s(2.6f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) }; put(Model.MAW, k.set(m).t(0f, 17f, 5.4f).s(4f, 3f + sin(t * 8f), 3f)) }
+            Look.TEUFEL -> { m.t(0f, bob * 4f, 0f).s(2.4f); put(Model.DEVIL, m, c, 0x2A1C1C); put(Model.MOUTH_OPEN, m); for (q in SIDE) { limb(Model.LEG, q * 2.3f, 8f, 0f, q * sin(a.step) * .6f, 0f, WHITE); limb(Model.ARM, q * 5f, 17f, 0f, -.9f, q * .7f, c) } }
+            Look.MUMIE -> { m.s(2.3f); human(0xF3EAD2, 0xF3EAD2, a.step, true, 0f, 1f); put(Model.BANDAGE, m); if (f == Film.RENTENMUMIE) put(Model.HAT_COWBOY, j.set(m).t(0f, 28f, 0f).s(1.2f), 0x8A5A34) }
+            Look.HIRN -> { m.t(0f, 34f + 6f * sin(t * 2.6f), 0f); put(Model.BRAIN, j.set(m).s(24f)); for (q in SIDE) { put(Model.EYE, k.set(m).t(q * 9f, 0f, 20f).s(8f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) }; for (n in 0..5) put(Model.PUFF, k.set(m).t(sin(t * 4f + n) * 4f, -14f - n * 4f, -8f).s(4f - n * .4f), 0xF28CA8) }
+            Look.AUTO -> { m.t(0f, 3f + abs(sin(t * 20f)), 0f).s(2f); put(Model.CAR, m, c); for (q in SIDE) put(Model.EYE, k.set(m).t(q * 6f, 7f, 18f).s(3.2f), 0xFFE45C, glow = .8f); put(Model.MAW, k.set(m).t(0f, 4.4f, 18f).s(6f, 2.4f, 2f)) }
+            Look.MASCHINE -> { m.t(sin(t * 43f), 28f, 0f).s(2.9f, if (f == Film.MANGEL) 2.9f else 4.2f, 2.9f); put(Model.WASHER, m); for (q in SIDE) { put(Model.EYE, k.set(m).t(q * 3.2f, 5.4f, 7.6f).s(1.9f, if (f == Film.MANGEL) 1.9f else 1.3f, 1.5f), 0xFF5A3A, glow = .6f); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) } }
+            Look.SCHNEEMANN -> { m.t(0f, bob * 6f, 0f).s(2f); put(Model.PUFF, k.set(m).t(0f, 9f, 0f).s(11f), WHITE); put(Model.PUFF, k.set(m).t(0f, 24f, 0f).s(8f), WHITE); put(Model.PUFF, k.set(m).t(0f, 36f, 0f).s(6f), WHITE); put(Model.HAT_TOP, k.set(m).t(0f, 40f, 0f).s(1.1f), 0x2B2430); put(Model.CUBE, k.set(m).t(0f, 36f, 8f).s(1.8f, 1.8f, 7f), 0xF08A24); for (q in SIDE) { put(Model.PUPIL, k.set(m).t(q * 2.4f, 38f, 5.4f).s(1.3f)); put(Model.BROW, k.set(m).t(q * 2.4f, 40f, 5.6f).rz(q * .5f).s(2f)) } }
+            Look.LEBKUCHEN -> { m.t(0f, bob * 7f, 0f).s(2.4f); put(Model.PERSON, m, 0xA8622E, 0xA8622E); put(Model.MOUTH_OPEN, m); for (q in SIDE) { limb(Model.LEG, q * 2.3f, 8f, 0f, q * sin(a.step), 0f, 0xA8622E, 1.3f); limb(Model.ARM, q * 5f, 17f, 0f, 0f, q * 1.4f, 0xA8622E, 1.3f) }; for (n in 0..2) put(Model.PUFF, k.set(m).t(0f, 9f + n * 3.4f, 3.6f).s(1f), WHITE) }
+            Look.WEIHNACHT -> { m.s(2.4f); human(0xC2202A, WHITE, a.step, false, 0f, t); put(Model.PUFF, k.set(m).t(0f, 16.6f, 5f).s(4f, 5f, 2.4f), WHITE); put(Model.FIRE_HAT, m); put(Model.PUFF, k.set(m).t(0f, 32f, 0f).s(2.4f), WHITE); put(Model.PUFF, k.set(m).t(-8f, 14f, -6f).s(8f), 0x9A6A3C) }
+            Look.NADEL -> { m.s(2.3f); human(0x1D1B26, 0xE4E0E8, a.step, false, 0f, t); for (n in 0..17) { val q = n * 2.4f; val u = .15f + n / 24f; put(Model.CUBE, k.set(m).t(cos(q) * 5.6f * sin(u * 1.5f), 23f + 5.6f * cos(u * 1.5f), sin(q) * 5.4f * sin(u * 1.5f)).ry(-q).rz(-u * 1.5f).s(.4f, 5f, .4f), 0xE9F2F6) } }
+            Look.KUERBIS -> { m.s(2.4f); human(0x4A3A2A, 0xF08A24, a.step, true, 0f, t); put(Model.PUFF, k.set(m).t(0f, 24f, 0f).s(8f, 6.6f, 7.6f), 0xF08A24); for (q in SIDE) put(Model.EYE, k.set(m).t(q * 3f, 25f, 6.6f).s(1.7f), 0xFFE45C, glow = 1f); put(Model.CUBE, k.set(m).t(0f, 21.4f, 7f).s(5f, 1.4f, 1f), 0xFFE45C, glow = 1f) }
+            Look.WICHTEL -> { m.t(0f, bob * 6f, 0f).s(3f); put(Model.GNOME, m) }
+            Look.DONUT -> { m.t(0f, 30f + bob * 8f, 0f).rz(sin(t * 3f) * .3f).s(1f); for (n in 0..11) { val q = n * TAU / 12; put(Model.PUFF, k.set(m).t(cos(q) * 17f, sin(q) * 17f, 0f).s(9.6f), 0xE0A25A); put(Model.PUFF, k.set(m).t(cos(q) * 17f, sin(q) * 17f, 3f).s(8.6f), 0xFF8AC0) }; for (q in SIDE) { put(Model.EYE, k.set(m).t(q * 7f, 16f, 11f).s(5f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) } }
+            Look.TOMATE -> { m.t(0f, bob * 12f, 0f).rx(sin(a.step) * .3f).s(1.9f); put(Model.TOMATO, m) }
         }
     }
 
-    private fun oma(t: Float) { put(Model.OMA, m); put(Model.HANDBAG, j.set(m).t(5f, 15f, 1f).rx(sin(t * 13f) * 1.3f).rz(-.5f)) }
+    internal fun oma(t: Float) { put(Model.OMA, m); put(Model.HANDBAG, j.set(m).t(5f, 15f, 1f).rx(sin(t * 13f) * 1.3f).rz(-.5f)) }
 
     private fun junk(type: Junk, col: Int, t: Float) {
         when (type) {
@@ -455,7 +631,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         }
     }
 
-    private fun squid(t: Float, landed: Boolean, scale: Float) {
+    internal fun squid(t: Float, landed: Boolean, scale: Float) {
         k.set(m)
         put(Model.SQUID_HEAD, m.t(0f, sin(t * 9f) * 2f, 0f).s(scale, scale * (1f + .06f * sin(t * 12f)), scale))
         for (i in 0 until 8) {
@@ -473,6 +649,9 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         val yaw = atan2(q.vx, q.vy)
         when (q.type) {
             Shot.TIRE -> put(Model.TIRE, m.t(0f, 14.5f, 0f).ry(yaw + 1.5708f).rz(q.age * 21f))
+            Shot.STEIN -> put(Model.BOULDER, m.t(0f, 14f, 0f).rx(q.age * 12f).s(1f), 0x8A8478)
+            Shot.NUSS -> { val h = s.level.hero; m.t(0f, 6f, 0f).rx(q.age * 14f); when (h) { Hero.LAMA -> put(Model.PUFF, m.s(7f), 0xDDF0C8); Hero.RATTE -> put(Model.CUBE, m.s(1.6f, 1.6f, 26f), 0xE9F2F6, glow = .3f); Hero.REICHER -> put(Model.PUFF, m.s(9f, 10f, 9f), 0xC9A45A); else -> put(Model.PUFF, m.s(7f, 9f, 7f), 0x9A6232) } }
+            Shot.BAT -> put(Model.BAT, m.t(0f, 16f, 0f).ry(yaw).s(1.5f, 1.5f * (.35f + abs(sin(q.age * 22f))), 1.5f))
             Shot.SHARK -> {
                 m.t(0f, 16f, 0f).ry(yaw + sin(q.age * 15f) * .3f).rx(sin(q.age * 9f) * .16f).s(1.45f)
                 put(Model.SHARK, m); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.12f + .55f * abs(sin(q.age * 11f))))
@@ -488,9 +667,9 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         }
     }
 
-    private fun storm(s: Sim, t: Float) {
+    internal fun storm(s: Sim, t: Float, foe: Boolean = false) {
         // Gesicht: sitzt vorn auf dem Trichter und dreht sich zur Kamera
-        val lost = s.phase == Phase.LOST; val wild = rage > .5f
+        val lost = s.phase == Phase.LOST && !foe; val wild = foe || rage > .5f
         val dx = cam.ex - f.x; val dz = cam.ez - f.z; val yaw = atan2(dx, dz) + lookX * .45f; val sx = sin(yaw); val sz = cos(yaw)
         val e = f.r * .34f
         fun face(u: Float, side: Float, rise: Float, out: Float): Aff { val rr = f.rad(u) * out; return m.id().t(f.cx(u) + sx * rr + sz * side, f.y + f.h * u + rise, f.cz(u) + sz * rr - sx * side).ry(yaw).rx(-.32f) }
@@ -505,7 +684,10 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         val gape = if (wild) 1.5f + .3f * abs(sin(t * 17f)) else if (s.combo > 6) 1.15f + .2f * abs(sin(t * 9f)) else .8f
         if (!lost) { face(.5f, 0f, -e * .15f, .98f); put(Model.MAW, m.s(e * .95f * (.7f + gape * .3f), e * .72f * gape, e)) }
 
-        for (o in s.orbit) if (o.life > 0f) {
+        // Das Hoernchen: ein Stock, laengst Stein
+        face(.8f, 0f, 0f, .97f); put(Model.STICK, m.rx(.75f).s(e * .13f), 0x9A948C)
+        for (o in s.riders) if (!foe) { val a = o.ang; val rr = f.rad(o.h) * 1.1f + 6f; m.id().t(f.cx(o.h) + cos(a) * rr, f.y + f.h * o.h, f.cz(o.h) + sin(a) * rr).ry(-a).s(1.05f); if (o.squirrel) put(Model.SQUIRREL, m.s(1.5f), 0x7DA35A) else { put(Model.ZOMBIE, m, s.shirt(o.variant), HAIR[o.variant / 5 % HAIR.size]); put(Model.MOUTH_OPEN, m); for (q in SIDE) limb(Model.ARM, q * 5f, 17f, 0f, -1.5f + .5f * sin(t * 12f + q), 0f, s.shirt(o.variant)) } }
+        if (!foe) for (o in s.orbit) if (o.life > 0f) {
             val u = o.h * .88f + .08f; val rr = f.rad(u) * 1.2f + 7f; val z = min(1f, o.life)
             m.id().t(f.cx(u) + cos(o.ang) * rr, f.y + f.h * u, f.cz(u) + sin(o.ang) * rr).ry(-o.ang).rx(o.spin * .012f).rz(o.spin * .007f).s(z * (.62f + f.r * .0055f))
             junk(o.type, o.color, t)
@@ -525,7 +707,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         put(Model.CUBE, m.id().t((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).ry(atan2(dx, dz)).rx(acos((dy / l).coerceIn(-1f, 1f))).s(w, l * 1.06f, w), col, glow = 1.4f)
     }
 
-    private fun bolt(x: Float, z: Float, seed: Int, age: Float) {
+    internal fun bolt(x: Float, z: Float, seed: Int, age: Float) {
         var px = x; var py = 0f; var pz = z; val w = 9f * (1f - age / .3f) + 1f
         for (i in 1..7) { val nx = x + (seed * (i * 31 + 7)) % 71 - 35f; val ny = i * 78f; val nz = z + (seed * (i * 17 + 3)) % 51 - 25f; link(px, py, pz, nx, ny, nz, w, 0xFFF2A8); if (i % 3 == 1) link(nx, ny, nz, nx + (seed % 2 * 2 - 1) * 60f, ny - 46f, nz + 20f, w * .5f, 0xE2C2FF); px = nx; py = ny; pz = nz }
     }
@@ -550,7 +732,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         return m.t(x, y, z)
     }
 
-    private fun ease(t: Float, a: Float, b: Float): Float { val u = ((t - a) / (b - a)).coerceIn(0f, 1f); return 1f - (1f - u) * (1f - u) * (1f - u) }
+    internal fun ease(t: Float, a: Float, b: Float): Float { val u = ((t - a) / (b - a)).coerceIn(0f, 1f); return 1f - (1f - u) * (1f - u) * (1f - u) }
 
     private fun winner(sh: Shoot) {
         val e = sh.endT; if (e < .1f) return
@@ -618,15 +800,17 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         val sh = shot ?: return
         val s = sh.sim
         val target = gl.currentTarget()
+        sightData?.let { b -> val ms = meshes[Model.SIGHT.ordinal]; gl.bindVao(0); gl.upload(ms.vbo, b.data, b.n, false); ms.verts = b.n / Builder.STRIDE; sightData = null }
         groundData?.let { b -> ground?.let { g -> gl.deleteBuffer(g.vbo); for (l in g.layers) { if (l.vbo != 0) gl.deleteBuffer(l.vbo); if (l.vao != 0) gl.deleteVao(l.vao) } }; ground = mesh(b); groundData = null }
         ground!!.layers[0].let { b -> b.n = 1; b.data.fill(0f, 0, INST); b.data[0] = 1f; b.data[5] = 1f; b.data[10] = 1f }
         for (ms in meshes) for (b in ms.layers) if (b.n > 0) sync(ms, b)
         sync(ground!!, ground!!.layers[0])
 
         // Sonne: orthografisch um das Geschehen
-        val reach = if (sh.attract) 620f else 470f + s.r * 2.2f
+        val reel = sh.reel; val bare = set; val funnels = listOfNotNull(own.takeIf { it.r > 3f }, twin.takeIf { twinOn })
+        val reach = if (reel != null) 520f else if (sh.attract) 620f else 470f + s.r * 2.2f
         val sx = -.50f; val sy = .74f; val sz = .45f
-        val fx = f.x; val fz = f.z - (if (sh.attract) 200f else 90f)
+        val fx = if (reel != null) stage.x else f.x; val fz = if (reel != null) stage.z - 60f else f.z - (if (sh.attract) 200f else 90f)
         val sun = Mat.mul(Mat.ortho(reach, 10f, 3000f), Mat.look(fx + sx * 1500f, sy * 1500f, fz + sz * 1500f, fx, 0f, fz))
         gl.depth(true); gl.blend(false)
         gl.bindTarget(shadow[0], shadowSize, shadowSize); gl.clear(0f, 0f, 0f, false)
@@ -634,17 +818,17 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         for (ms in meshes) { drawLayer(ms, 0); drawLayer(ms, 1) }
         gl.offset(false)
         // Der Trichter wirft seinen Schatten ueber denselben Trichter-Shader
-        if (f.r > 3f) { gl.use(stormP); stormUniforms(sun, sh.t); gl.bindVao(stormVao); gl.u1f(loc(stormP, "uShell"), 1f); gl.u1f(loc(stormP, "uSpin"), 0f); gl.u1f(loc(stormP, "uCut"), 0f); gl.draw(stormVerts, 1) }
+        for (q in funnels) { gl.use(stormP); stormUniforms(sun, sh.t, q); gl.bindVao(stormVao); gl.u1f(loc(stormP, "uShell"), 1f); gl.u1f(loc(stormP, "uSpin"), 0f); gl.u1f(loc(stormP, "uCut"), 0f); gl.draw(stormVerts, 1) }
 
-        val c = palette(s.level.region.theme)
+        val c = if (reel?.cut == Cut.HORROR) NIGHTMARE else bare ?: palette(s.level.region.theme)
         gl.bindTarget(target, w, h); gl.clear(c[3], c[4], c[5], true)
         backdrop(0f, c, 1f, sh.t)
         gl.bindShadow(shadow[1])
         light(modelP, c, sun, true); gl.u1f(loc(modelP, "uAlpha"), 1f)
-        drawLayer(ground!!, 0)
+        if (bare == null || reel?.cut == Cut.HORROR) drawLayer(ground!!, 0)
         for (ms in meshes) drawLayer(ms, 0)
-        if (f.r > 3f) {
-            light(stormP, c, sun, true); stormUniforms(cam.vp, sh.t); gl.bindVao(stormVao)
+        for (q in funnels) {
+            light(stormP, c, sun, true); stormUniforms(cam.vp, sh.t, q); gl.bindVao(stormVao)
             SHELLS.forEach { (shell, spin, cut) -> gl.u1f(loc(stormP, "uShell"), shell); gl.u1f(loc(stormP, "uSpin"), spin); gl.u1f(loc(stormP, "uCut"), cut); gl.draw(stormVerts, 1) }
         }
         gl.use(modelP); gl.blend(true, true); gl.u1f(loc(modelP, "uAlpha"), .42f)
@@ -663,18 +847,21 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
     private fun light(p: Int, c: FloatArray, sun: FloatArray, shadows: Boolean) {
         gl.use(p)
         gl.mat4(loc(p, "uVP"), cam.vp); gl.mat4(loc(p, "uSun"), sun)
+        val fear = shot!!.reel?.cut == Cut.HORROR
+        if (p == modelP) gl.u3f(loc(p, "uWarp"), if (fear) .022f + .05f * (if (sin(shot!!.t * 3.1f) * sin(shot!!.t * 7.7f) > .55f) 1f else 0f) else 0f, shot!!.t, 0f)
         gl.u3f(loc(p, "uEye"), cam.ex, cam.ey, cam.ez); gl.u3f(loc(p, "uFog"), c[3], c[4], c[5]); gl.u3f(loc(p, "uSunDir"), -.50f, .74f, .45f)
         val g = rage * .24f
         gl.u3f(loc(p, "uSunCol"), .70f - g * .2f, .60f - g * .7f, .43f + g * .7f)
         gl.u3f(loc(p, "uSky"), .47f + g * .2f, .53f - g * .3f, .64f + g * .5f); gl.u3f(loc(p, "uGround"), .37f + g * .1f, .31f - g * .2f, .35f + g * .3f)
         if (shot!!.sim.event == Event.DISCO && shadows) { val q = shot!!.t * 5f; gl.u3f(loc(p, "uSunCol"), .5f + .5f * sin(q), .5f + .5f * sin(q + 2.1f), .5f + .5f * sin(q + 4.2f)) }
-        gl.u1f(loc(p, "uFogFar"), if (shot!!.attract) 2100f else camD * 1.75f); gl.u1f(loc(p, "uShadowOn"), if (shadows) 1f else 0f); gl.u1i(loc(p, "uShadow"), 0)
+        if (fear) { val q = if (sin(shot!!.t * 23f) + sin(shot!!.t * 9.1f) > 1.1f) .75f else .14f; gl.u3f(loc(p, "uSunCol"), q, q * .12f, q * .08f); gl.u3f(loc(p, "uSky"), .17f, .04f, .06f); gl.u3f(loc(p, "uGround"), .10f, .02f, .03f) }
+        gl.u1f(loc(p, "uFogFar"), if (fear) 420f else if (set != null) 2600f else if (shot!!.attract) 2100f else camD * 1.75f); gl.u1f(loc(p, "uShadowOn"), if (shadows) 1f else 0f); gl.u1i(loc(p, "uShadow"), 0)
     }
 
-    private fun stormUniforms(vp: FloatArray, t: Float) {
+    private fun stormUniforms(vp: FloatArray, t: Float, f: Funnel) {
         val p = stormP
         gl.mat4(loc(p, "uVP"), vp); gl.u3f(loc(p, "uBase"), f.x, f.y, f.z); gl.u3f(loc(p, "uLean"), f.lx, f.lz, 0f)
-        gl.u1f(loc(p, "uR"), f.r); gl.u1f(loc(p, "uH"), f.h); gl.u1f(loc(p, "uT"), t); gl.u1f(loc(p, "uRage"), rage)
+        gl.u1f(loc(p, "uR"), f.r); gl.u1f(loc(p, "uH"), f.h); gl.u1f(loc(p, "uT"), t); gl.u1f(loc(p, "uRage"), if (f === twin) 1f else rage)
     }
 
     private fun backdrop(mode: Float, c: FloatArray, a: Float, t: Float) {
@@ -698,6 +885,15 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
     private fun drawLayer(ms: Mesh, l: Int) { val b = ms.layers[l]; if (b.n > 0) { gl.bindVao(b.vao); gl.draw(ms.verts, b.n) } }
 
     private val SHELLS = arrayOf(Triple(1f, 0f, 0f), Triple(1.13f, -1.6f, 1.02f), Triple(1.27f, -2.6f, 1.22f))
+    private val SIDE = floatArrayOf(-1f, 1f)
+    private val NIGHTMARE = floatArrayOf(.02f, .0f, .02f, .2f, .02f, .03f, .46f, .06f, .04f)
+    private val HATS = arrayOf(Model.HAT_COWBOY, Model.HAT_BOWLER, Model.HAT_TOP)
+    private val HATCOL = intArrayOf(0x8A5A34, 0x3A3240, 0x5A7A4A, 0xC2392E, 0xE0C080)
+    private val FARM = arrayOf(Model.DOG, Model.SHEEP, Model.PIG, Model.HORSE)
+    private val ZOO = arrayOf(Model.ELEPHANT, Model.LION, Model.GIRAFFE, Model.DOG)
+    private val STALLS = Array(9) { Model.valueOf("STALL_$it") }
+    private val GEARS = Array(11) { Model.valueOf("GEAR_$it") }
+    private val TINTS = intArrayOf(0x5A7A9A, 0x9A5A4A, 0x6A8A5A, 0x8A6AA0, 0xC28A3A, 0x4A8A8A, 0xB05A80)
     private val HAIR = intArrayOf(0x5A3A24, 0x2B2430, 0xD9A441, 0xB5522B, 0x9A8F86, 0xF2BC92, 0xE46FA8)
     private val COATS = intArrayOf(0xF7F2E8, 0xF7F2E8, 0xB98A5E, 0x6E6470)
 }

@@ -77,6 +77,7 @@ class Prefs(ctx: Context) : Store {
     override var unlocked: Int get() = p.getInt("ort", 0); set(v) = p.edit().putInt("ort", v).apply()
     override var sound: Boolean get() = p.getBoolean("ton", true); set(v) = p.edit().putBoolean("ton", v).apply()
     override var vibration: Boolean get() = p.getBoolean("vibration", true); set(v) = p.edit().putBoolean("vibration", v).apply()
+    override var story: Boolean get() = p.getBoolean("vorgeschichte", false); set(v) = p.edit().putBoolean("vorgeschichte", v).apply()
     override fun level(u: Up) = p.getInt("up_${u.name}", 0)
     override fun setLevel(u: Up, l: Int) = p.edit().putInt("up_${u.name}", l).apply()
     override fun medals(level: Int) = p.getInt("taler_$level", 0)
@@ -214,7 +215,9 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
             Sfx.TROMBONE to R.raw.trombone, Sfx.SLIDE to R.raw.slide, Sfx.CROWD to R.raw.crowd, Sfx.DRUM to R.raw.drum, Sfx.HICCUP to R.raw.hiccup, Sfx.BLUBB to R.raw.blubb,
             Sfx.SHEEP to R.raw.sheep, Sfx.BELL to R.raw.bell,
             Sfx.ZAP to R.raw.zap, Sfx.HISS to R.raw.hiss, Sfx.BOOM to R.raw.boom, Sfx.ZOMBIE to R.raw.zombie, Sfx.SQUIRREL to R.raw.squirrel,
-            Sfx.DEMON to R.raw.demon, Sfx.COUGH to R.raw.cough, Sfx.DNA to R.raw.dna, Sfx.TAPE to R.raw.tape)
+            Sfx.DEMON to R.raw.demon, Sfx.COUGH to R.raw.cough, Sfx.DNA to R.raw.dna, Sfx.TAPE to R.raw.tape,
+            Sfx.LAMA to R.raw.lama, Sfx.NEEDLE to R.raw.needle, Sfx.HORN to R.raw.horn, Sfx.HOWL to R.raw.howl, Sfx.DOOM to R.raw.doom, Sfx.HAMMER to R.raw.hammer, Sfx.GLITTER to R.raw.glitter,
+            Sfx.CREEP to R.raw.creep, Sfx.MUSICBOX to R.raw.musicbox, Sfx.GIGGLE to R.raw.giggle, Sfx.POP to R.raw.pop, Sfx.FLIP to R.raw.flip)
         for ((s, r) in res) ids[s.ordinal] = pool.load(ctx, r, 1)
     }
 
@@ -225,7 +228,7 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
         val now = SystemClock.uptimeMillis(); val n = s.ordinal
         if (now - lastAt[n] < 55) return
         lastAt[n] = now
-        val loud = s == Sfx.GOAT_LAUGH || s == Sfx.SPLAT || s == Sfx.FLY || s == Sfx.STAGE || s == Sfx.RAGE || s == Sfx.BOSS || s == Sfx.BOSS_DEAD || s == Sfx.DISCO
+        val loud = s == Sfx.GOAT_LAUGH || s == Sfx.SPLAT || s == Sfx.FLY || s == Sfx.STAGE || s == Sfx.RAGE || s == Sfx.BOSS || s == Sfx.BOSS_DEAD || s == Sfx.DISCO || s == Sfx.CREEP || s == Sfx.MUSICBOX || s == Sfx.DOOM
         val fixed = loud || rate != 1f || s == Sfx.CLICK || s == Sfx.BUY || s == Sfx.STAGE || s == Sfx.RAGE
         val speed = if (fixed) rate else .9f + (now % 21) / 100f
         streams[n] = pool.play(ids[n], vol, vol, if (loud) 5 else 1, 0, speed.coerceIn(.5f, 2f))

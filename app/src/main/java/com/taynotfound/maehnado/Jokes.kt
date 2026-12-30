@@ -2,7 +2,9 @@ package com.taynotfound.maehnado
 
 /** Anlaesse, zu denen der Liveticker etwas zu sagen hat. */
 enum class News { START, HOUSE, KIDS, BRAIN, SHARK, SQUID, DIXI, LANDMARK, SITTER, CHAIN, RAGE, LOW, GOATS, TRUCK, CAR, IDLE, OMA, COW, TUBA, BOSS, BOSS_DEAD, DISCO, GIANT, PIZZA, FART, SALE,
-    POWER, WATER, GAS, PUMP, BOOM, FIRE, ZOMBIE, SQUIRREL, ZSQUIRREL, DEMON, PLAGUE, FILM, FULLMOON, VACCINE, SERVICE, NUTS, GRAVES, SHORT, CINEMA, PAPER, BEER }
+    POWER, WATER, GAS, PUMP, BOOM, FIRE, ZOMBIE, SQUIRREL, ZSQUIRREL, DEMON, PLAGUE, FILM, FULLMOON, VACCINE, SERVICE, NUTS, GRAVES, SHORT, CINEMA, PAPER, BEER,
+    LAMA, RAT, VIRUS, PILL, RICH, WAR, WALL, CURSE,
+    WOLF, VAMP, TWISTER, DOOM, DOOM_OFF, COUNCIL }
 
 /** Alles Gesprochene und Geschriebene. Wer lustiger ist, darf hier anbauen. */
 object Jokes {
@@ -15,6 +17,20 @@ object Jokes {
     val zombie = listOf("Gehirn?", "Hrrrgh. Moin.", "Langsam, langsam.", "Mein Arm! Ach, da.", "Früher war ich Beamter.", "Vegan? Gehirn aus Soja?", "Ich bin schon tot, danke.")
     val squirrel = listOf("Weltherrschaft! Dann Nüsse!", "Erst der Strom, dann ihr!", "Nieder mit dem Vogelhaus!", "Ich weiß, wo du schläfst.", "Für den Haselstrauch!", "Wo hab ich die Bombe vergraben?")
     val demon = listOf("Mäh, Sterblicher.", "Sechs, sechs, sechs Kilo Heu!", "Unterschreib hier. Mit Klee.", "Die Finsternis ist trächtig.")
+    val eater = listOf("Ich? Gefressen? Nein.", "Der Hut lag da schon.", "Das ist nicht mein Arm.", "Detlef darf nichts merken.", "Mmh. Dreispitz.", "Er wollte in meinen Mund.")
+    val watcher = listOf("GÜNTHER!", "Günther, wo ist der Postbote?", "Woher hast du den Hut?", "Das schmeckt nach Mensch, Günther.", "Ich guck kurz weg.", "Schon wieder Hände, Günther?!")
+    val rat = listOf("Pssst. Schlaf schön.", "Piks!", "Nur ein kleiner Stich.", "Licht aus, Nadel raus.", "Akupunktur! Sozusagen.")
+    val virus = listOf("Ich teile gern. Mich.", "Darf ich rein?", "Mutieren macht Spaß!", "Wo ist deine Nase?", "Seife? IIIH!")
+    val pill = listOf("UNZ UNZ UNZ!", "Nur eine! Haha. Nein.", "Wer schläft, verliert!", "Drop it! Ihn. Den Kreislauf.", "Afterhour für immer!")
+    val rich = listOf("Miete rauf!", "Ich kaufe das. Alles.", "Arm? Einfach nicht machen!", "Wer ist dieser Hunger?", "Steuern? Welche Steuern?", "Sozial ist, was mir gehört.")
+    val soldier = listOf("Für die linke Straßenseite!", "Wer hat angefangen? Egal!", "Mein Zaun! Meiner!", "Rückzug nach vorn!", "Friede? Erst gewinnen!")
+    val guard = listOf("Bürgerwehr! Zurück!", "Nicht in unserer Straße!", "Mit Bratpfanne und Mut!", "Mehr Sand! MEHR SAND!", "Haltet die Mauer!")
+    val wolf = listOf("Auuuu! Tschuldigung. Reflex.", "Wer ist hier der Brave?", "Ich hab Flöhe. Und dich.", "Rasieren lohnt nicht.")
+    val vamp = listOf("Darf ich reinkommen? Danke.", "Welche Blutgruppe? Egal.", "Knoblauch? Unhöflich!", "Ich glitzere NICHT.")
+    val citizen = listOf(listOf("Wasser! Frisches Wasser!", "Brunnen läuft. Ich auch."), listOf("Der Nächste bitte! Alle!", "Sagen Sie mal Sturm."), listOf("Brennt's hier? Ja. Überall.", "Eimer voll, Hose auch."), listOf("Rüben! Fast ohne Trümmer!", "Mehr Bürger gebraucht!"))
+    val tornado = listOf("DAS IST MEINE STADT!", "Platz da, Kleinvieh!", "Ich hatte mal ein Horn.", "Spürst du den Wind? ICH BIN DER WIND.", "Pups dich weg!")
+    val animal = listOf("Fütterungszeit?", "Endlich Ausgang!", "Der Zaun war eh offen.", "Ich bin nur zu Besuch.", "Wer gafft hier wen an?")
+    fun noise(v: Int) = listOf("TÖRÖÖ!", "ROAR?", "WUFF!", "OINK!", "GACK!", "WIEHER!")[v % 6]
     val sick = listOf("Hatschi!", "Nur 37,2. Ich sterbe!", "Ist das ansteckend? Hust.", "Hat jemand ein Taschentuch?", "Meine Nase hat Durchfall!")
     /** In Sonderlagen redet man anders. */
     val local = mapOf(
@@ -76,6 +92,20 @@ object Jokes {
         News.CINEMA to listOf("Freiluftkino außer Kontrolle.", "Vorstellung ausverkauft, Publikum verspeist."),
         News.PAPER to listOf("Klopapier im Angebot. Alle rennen.", "Panikkäufe: Nudeln, Papier, Nudeln aus Papier."),
         News.BEER to listOf("Freibier im Auge des Sturms!", "Wer zuerst weht, trinkt zuerst."),
+        News.LAMA to listOf("Lama mit elf Hüten gesehen. Besitzer fehlen.", "Zweites Lama entsetzt: »GÜNTHER!«"),
+        News.RAT to listOf("Ratten mit Nadeln unterwegs. Schlaf gestrichen.", "Schneiderei vermisst 4000 Nadeln.", "Akupunktur jetzt kostenlos und unfreiwillig."),
+        News.VIRUS to listOf("Virus hat sich geteilt. Über die Hälfte ist begeistert.", "Seife ausverkauft. Virus erleichtert."),
+        News.PILL to listOf("Party läuft seit drei Tagen. Gäste eher nicht mehr.", "Polizei warnt: bunt, klein, saudumm.", "Tanzfläche voll. Notaufnahme auch."),
+        News.RICH to listOf("Milliardär kauft Straße. Straße muss raus.", "Miete steigt. Bewohner sinken.", "Trickle-down: Es war Regen."),
+        News.WAR to listOf("Linke Straßenseite erklärt rechter den Krieg.", "Krieg ausgebrochen. Grund wird nachgereicht.", "Frieden scheitert an Parkplatz."),
+        News.WALL to listOf("Bürger bauen Sandmauer. Wirbel bedankt sich für Sand.", "Bauhof meldet: Sandkästen leer.", "Freiwillige stapeln Säcke. Und Mut."),
+        News.WOLF to listOf("Vollbartträger heult Mond an. Anwohner auch.", "Hundesteuer für Nachbarn gefordert."),
+        News.VAMP to listOf("Blasser Herr bittet um Einlass. Und um einen Liter.", "Knoblauch ausverkauft. Pech."),
+        News.TWISTER to listOf("Sturm auf dem Weg. Er sieht aus, als hätte er schon ein Ziel.", "Unwetterwarnung: Es kann beleidigend werden."),
+        News.DOOM to listOf("Weltuntergang begonnen. Müllabfuhr kommt trotzdem.", "Ende der Welt: Bitte Fenster schließen.", "Prophet hatte recht. Peinlich für alle."),
+        News.DOOM_OFF to listOf("Weltuntergang abgesagt. Montag also doch Schule.", "Sturm rettet Welt. Für sich."),
+        News.COUNCIL to listOf("Stadtrat baut Brunnen. Mitten im Sturm.", "Neubaugebiet erschlossen. Von allen Seiten.", "Stadtrat: Mehr Arbeitskräfte gebraucht. Und Dächer.", "Zuzug! Drei Zelte mit Aussicht.", "Laufbursche verlangt Gefahrenzulage."),
+        News.CURSE to listOf("Zootiere reden rückwärts. Wärter kündigt.", "Dackel beschwört Unterwelt.", "Tiere gehorchen Ziege. Ziege unterschreibt nichts."),
         News.IDLE to listOf("Umfrage: 60 Prozent dagegen, 40 weggeflogen.", "Taube behält als Einzige die Nerven.", "Bahn fährt trotzdem nicht.", "Horoskop: Heute lieber nicht wohnen.", "Mann saugt Einfahrt. Unverdrossen.", "Wetterfrosch hat gekündigt.", "Jürgens Katze heißt auch Jürgen.", "Meteorologe: »Ich hab Kunst studiert.«", "Jürgen weiterhin vermisst.", "Bäckerei hat noch geöffnet.", "Gartenzwerg in 300 Metern Höhe gesichtet.", "Nachbar findet, der Wind sei zu laut.", "Ordnungsamt verteilt Knöllchen an Luft.")
     )
     fun line(n: News, k: Int) = news.getValue(n).let { it[k % it.size] }

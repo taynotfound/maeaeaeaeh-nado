@@ -317,6 +317,43 @@ def outbreak():
     save("tape", norm(mix(1.3, (0, fade(noise(.05, 200, 3000), .002, .02), 1), (.1, fade(noise(.06, 150, 2000), .002, .03), .9), (.2, fade(sweep(1.1, 60, 420, .5) * .5 + .25 * noise(1.1, 1200, 5000) * (.6 + .4 * np.sin(2 * np.pi * 22 * x)), .1, .25), .7))))
 
 
+def cinema():
+    """Vorstellungen, Weltuntergaenge und die Vorgeschichte."""
+    def voice(d, f, forms):
+        saw = 2 * ((np.cumsum(f * np.ones(int(d * SR))) / SR) % 1) - 1
+        return norm(sum(band(saw, a, b) * g for a, b, g in forms))
+    ping = lambda q, d=.9, k=5: (np.sin(2 * np.pi * q * t(d)) + .35 * np.sin(2 * np.pi * q * 2.76 * t(d)) * np.exp(-t(d) * 9)) * np.exp(-t(d) * k)
+    x = t(.9)
+    save("lama", norm(fade(voice(.9, 330 + 130 * np.sin(np.pi * x / .9) + 22 * np.sin(2 * np.pi * 11 * x), [(500, 1100, 1), (1700, 2600, .6)]) * (.75 + .25 * np.sin(2 * np.pi * 23 * x)), .03, .25)))
+    save("needle", norm(mix(.5, *[(k * .07, fade(ping(3100 + 260 * (k % 2), .12, 40), .001), 1) for k in range(5)], (0, noise(.4, 5000, 12000) * np.exp(-t(.4) * 14), .3)), .7))
+    x = t(1.5)
+    save("horn", norm(mix(1.6, *[(a, fade(np.tanh(2 * sum(np.sin(2 * np.pi * q * k * t(l)) / k for k in range(1, 7))), .03, .08), 1) for a, q, l in ((0, 196, .22), (.24, 196, .12), (.38, 262, .22), (.62, 330, .85))])))
+    x = t(2.1)
+    f = np.interp(x, [0, .5, 1.3, 2.1], [240, 560, 530, 300]) * (1 + .012 * np.sin(2 * np.pi * 5.5 * x))
+    q = 2 * np.pi * np.cumsum(f) / SR
+    save("howl", norm(fade(np.sin(q) + .4 * np.sin(2 * q) + .15 * np.sin(3 * q) + .04 * noise(2.1, 600, 3000), .15, .6)))
+    x = t(2.6)
+    save("doom", norm(fade(np.tanh(2.6 * (sweep(2.6, 74, 31, .5) * np.exp(-x * 1.3) + .5 * np.sin(2 * np.pi * 46.5 * x) * np.exp(-x * 1.1) + .35 * noise(2.6, 40, 700) * np.exp(-x * 2.6))), .002, .7)))
+    save("hammer", norm(mix(.8, *[(a, fade(ping(920, .18, 26) + noise(.18, 900, 6000) * np.exp(-t(.18) * 60), .001), g) for a, g in ((0, .8), (.22, .9), (.44, 1))]), .7))
+    save("glitter", norm(mix(2.2, *[(k * .075, ping(1046.5 * 2 ** (n / 12), .9, 6), .5 + .5 * rng.random()) for k, n in enumerate((0, 4, 7, 12, 9, 16, 12, 19, 16, 24, 19, 28, 24, 31))]), .6))
+    # Gruselteppich: reibende Saegen, rueckwaerts atmend, dazu ein Herz
+    n = 7.2; x = t(n); y = np.zeros(len(x))
+    for q in (55, 58.3, 82.4, 87.6, 116.8):
+        y += band(2 * ((q * x + .35 * np.sin(2 * np.pi * .23 * x * q / 55)) % 1) - 1, 60, 900) * (.5 + .5 * np.sin(2 * np.pi * x * q / 320))
+    y = norm(y) * np.linspace(.35, 1, len(x)) + .5 * norm(band(rng.standard_normal(len(x)), 1800, 2600)) * (x / n) ** 3
+    y += .35 * np.sin(2 * np.pi * np.cumsum(900 + 700 * (x / n) ** 2 + 30 * np.sin(2 * np.pi * 6 * x)) / SR) * (x / n) ** 2
+    beat = lambda: fade(sweep(.22, 70, 38) * np.exp(-t(.22) * 12), .004)
+    at = [.2]
+    while at[-1] < n - .8: at.append(at[-1] + 1.15 - .75 * at[-1] / n)
+    save("creep", norm(fade(np.tanh(1.5 * mix(n, (0, y, .55), *[(a + o, beat(), 1.1) for a in at for o in (0, .2)])), .3, .1)))
+    # Spieluhr, eine Taste klemmt
+    notes = (76, 79, 84, 83, 79, 76, 74, 77, 81, 79, 76, 72, 74, 71, 72, 76, 79, 84, 88, 86, 84, 81, 77, 78, 79, 76, 72, 71)
+    save("musicbox", norm(mix(9, *[(.05 + k * .3 + .02 * rng.random(), ping(440 * 2 ** ((m - 69 + (.42 if k % 9 == 7 else 0)) / 12), 1.4, 3.2), .6 + .3 * (k % 4 == 0)) for k, m in enumerate(notes)]), .6))
+    save("giggle", norm(mix(.95, *[(k * .125, fade(voice(.1, np.linspace(780 - 28 * k, 620 - 26 * k, int(.1 * SR)), [(700, 1500, 1), (2600, 3800, .5)]), .012, .05), 1 - .08 * k) for k in range(6)]), .75))
+    save("pop", norm(fade(sweep(.12, 380, 1250, .6) * np.exp(-t(.12) * 22), .002, .03), .8))
+    save("flip", norm(fade(noise(.5, 900, 7000) * np.sin(np.pi * np.minimum(1, t(.5) / .5)) ** 2 * (.7 + .3 * np.sin(2 * np.pi * 34 * t(.5))), .03, .1), .55))
+
+
 def music2():
     """Zweites Stueck: Dur-Marsch fuer Kazoo, Tuba und Waschbrett. 16 Takte, Schleife."""
     beat = 60 / 126
@@ -416,4 +453,5 @@ if __name__ == "__main__":
     comedy()
     nonsense()
     outbreak()
+    cinema()
     music2()

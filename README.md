@@ -2,6 +2,10 @@
 
 Ein Tornado verwüstet die Welt, Ort für Ort, und ist damit leider nicht allein. Natives Android-Spiel in Kotlin, ohne Engine und ohne Bild- oder Modelldateien: Stadt, Ziegen und Sturm sind 3D-Modelle, die der Code beim Start selbst baut (OpenGL ES 3).
 
+## Es war einmal
+
+Eine Bilderbuchgeschichte zum Umblättern erzählt, wie ein Alpaka mit Stockhorn alle überlebte, von einem Turm erschlagen wurde und wie sein letzter Pups, von einem Schmetterling angeschubst, zum Sturm wurde. Sie läuft beim ersten Start und danach auf Knopfdruck.
+
 ## Spielprinzip
 
 - Daumen aufs Display, ziehen, Häuser zerlegen. Die **Puste** sinkt ständig, Abriss füllt sie wieder auf.
@@ -15,7 +19,13 @@ Ein Tornado verwüstet die Welt, Ort für Ort, und ist damit leider nicht allein
 - Den letzten Ort jedes Kontinents verteidigt ein **Endgegner**, vom Ordnungsamt bis zur Waschmaschine im Schleudergang. Erst wenn er weg ist, lacht die Ziege.
 - Zwischendurch passiert **Unbestelltes**: Kuhregen, Disco, Pizza, Schlussverkauf, Riesenwuchs und Bohneneintopf.
 
+- Jede Region hat ihren eigenen **Weltuntergang**. Erst ein verzerrtes Gruselvideo, dann stellen sich die Anführer vor: sehr niedlich, sehr beunruhigend. Hat er begonnen, gibt es ohne Absage keinen Sieg.
+- Jede Stadt hat echte **Wahrzeichen**. Ein Stadtrat baut im Hintergrund Straßendienste, löscht Brände und zieht Ruinen wieder hoch. Moderne Städte haben Zoo und Rummel, alte haben Ställe und Vieh.
+- Menschen wehren sich mit allem, was die Epoche hergibt.
+
 ## Rivalen
+
+Jeder neue Konkurrent bekommt beim ersten Auftritt drei Sekunden Vorstellungsvideo (antippen überspringt), und der Sturm flucht dazu.
 
 | Seite | Was sie tut | Was dagegen hilft |
 | --- | --- | --- |
@@ -23,6 +33,17 @@ Ein Tornado verwüstet die Welt, Ort für Ort, und ist damit leider nicht allein
 | Eichhörnchen | Wollen die Weltherrschaft. Nagen Strommasten durch und werfen Nüsse. Nachwuchs braucht Bäume. | Einsaugen, Parks abräumen |
 | Dämonenziege | Beschwört vor Häusern und zündet sie an. Im Dunkeln schneller. | Berühren verbannt sie eine Weile |
 | Seuche | Springt von Haus zu Haus. Ohne Wasser und Strom schneller. Kranke kosten dich Puste. | Kranke Häuser zuerst abreißen |
+| Hut-Lamas | Günther frisst heimlich und sammelt Hüte. Detlef darf es nicht sehen. | Einsaugen |
+| Nadelratten | Piksen im Dunkeln | Einsaugen, Strom anlassen |
+| Killerviren | Teilen sich nach fast jedem Opfer | Wasser wäscht sie ab |
+| Partypillen | Wer mitfeiert, kippt um | Einsaugen |
+| Superreiche | Kaufen Häuser samt Bewohnern | Enteignen gibt Schrott |
+| Krieg | Zwei Heere, ein Gartenzaun, kein Grund | Beide einsaugen |
+| Werwölfe | Jagen, wer draußen ist. Manche Opfer jaulen danach mit. | Einsaugen |
+| Vampire | Besuchen Häuser, im Dunkeln schneller | Einsaugen, Strom anlassen |
+| Mähstrom | Ein zweiter Tornado, der dir die Häuser wegfrisst und dich wegschubst | Abstand halten, schneller sein |
+
+Zombies im Sturm essen weiter. Die Dämonenziege lenkt Tiere.
 
 In jedem Ort hat einer davon Heimvorteil.
 
@@ -36,9 +57,13 @@ Jeder Block hängt an Strom, Wasser und Gas, und jeder Anschluss am nächsten Ri
 
 ## Forschung und Filmschurken
 
-Erbgut gibt es für Siege, Filmschurken und die Spiralen in der Stadt. Damit wächst der Forschungsbaum: 44 Knoten in sechs Reitern, auch mitten im Einsatz über die Pause.
+Erbgut gibt es für Siege, Filmschurken und die Spiralen in der Stadt. Damit wächst der Forschungsbaum: 47 Knoten in sechs Reitern, auch mitten im Einsatz über die Pause.
 
-Zwanzig Schurken aus bekannten Trash- und Monsterfilmen treten als Stargäste auf und helfen ihrer Seite. Eingesaugt laufen sie über, landen in der Videothek und schalten einen Knoten frei. Liste und Regeln stehen in `Films.kt`.
+105 Schurken aus bekannten Trash- und Monsterfilmen treten als Stargäste auf und helfen ihrer Seite. Eingesaugt laufen sie über, landen in der Videothek und schalten einen Knoten frei. Liste und Regeln stehen in `Films.kt`.
+
+## DLCs
+
+Zwölf Stück, alle kostenlos und von Anfang an dabei. In elf davon spielst du einen Gegner mit eigener Spezialkraft: Werwolf und Vampir im Wechsel, Zombies, Dämonenziege, Eichhörnchen, Seuche, Lamas, Ratten, Viren, Pillen, Reiche und Krieg. **Sturm der Jahrhunderte** schickt den Sturm durch 13 Epochen, von der Höhle bis in die Zukunft, mit Göttern und Sandmauern. Jede Epoche ist schwerer als die vorige.
 
 ## Waffen
 
@@ -80,9 +105,13 @@ Zwei Bots spielen in den Tests die ganze Kampagne durch und prüfen so die Balan
 | `Grid.kt` | Strom, Wasser, Gas und ihre Folgen |
 | `Outbreak.kt` | Rivalen und Filmschurken |
 | `Films.kt`, `Tech.kt` | Schurkenliste, Forschungsbaum |
+| `Dlc.kt`, `Avatar.kt` | DLCs, Epochen und spielbare Gegner |
+| `Apocalypse.kt`, `Tales.kt` | Weltuntergänge und ihre Texte |
+| `Council.kt` | Stadtrat, der im Hintergrund baut |
+| `Reel.kt`, `Cinema.kt`, `gl/Stage.kt` | Vorgeschichte, Vorstellungs- und Gruselvideos |
 | `SelfUpdate.kt` | Selbstaktualisierung |
 | `Jokes.kt` | Sprüche, Schlagzeilen, Ziegenwünsche |
-| `gl/Models.kt` | Alle 3D-Modelle |
+| `gl/Models.kt`, `gl/Cast.kt`, `gl/Sights.kt` | 3D-Modelle, Figuren, Wahrzeichen |
 | `gl/Scene.kt` | Kamera, Animation, Schatten, Schlussbilder |
 | `gl/Shaders.kt`, `gl/Geo.kt`, `gl/Gl.kt` | Shader, Geometrie-Baukasten, OpenGL-Schicht |
 | `Art.kt` | Gezeichnete Symbole und Schrift |

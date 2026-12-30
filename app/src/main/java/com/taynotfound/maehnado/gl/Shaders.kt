@@ -17,7 +17,7 @@ vec3 place() {
 """
 
     const val MODEL_VS = HEAD + PLACE + """
-uniform mat4 uVP; uniform mat4 uSun;
+uniform mat4 uVP; uniform mat4 uSun; uniform vec3 uWarp;
 out vec3 vPos; out vec3 vNor; out vec4 vCol; out vec4 vSh; out vec4 vFx;
 void main() {
   vec3 w = place();
@@ -30,7 +30,9 @@ void main() {
   vCol = vec4(col, k > 2.5 ? 1.0 : 0.0);
   vPos = w; vFx = fxv;
   vSh = uSun * vec4(w + normalize(vNor + 1e-5) * 1.9, 1.0);
-  gl_Position = uVP * vec4(w, 1.0);
+  vec4 g = uVP * vec4(w, 1.0);
+  g.x += sin(g.y / max(g.w, 1.0) * 11.0 + uWarp.y * 6.0) * uWarp.x * g.w;   // Albtraum: das Bild wabert
+  gl_Position = g;
 }"""
 
     private const val LIGHT = """

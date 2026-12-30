@@ -92,7 +92,7 @@ class Grid(private val s: Sim) {
         val q = owner[th]
         val line = Line.entries.firstOrNull { it.node == th.kind || it.plant == th.kind }
         if (line == null) {
-            if (th.kind < Kind.HOUSE) return
+            if (th.kind < Kind.HOUSE || s.level.era?.wired == false) return
             val c = cellAt(th.x, th.y); val gas = if (s.has(Tech.LECK)) .4f else .2f
             if (on(Line.GAS, c) && s.luck() < gas) leak(Line.GAS, th.x, th.y, by, .7f)
             if (on(Line.STROM, c) && s.luck() < .12f) leak(Line.STROM, th.x + 12f, th.y + 6f, by, .6f)
@@ -159,7 +159,7 @@ class Grid(private val s: Sim) {
                 h.live = wet != null
             }
         }
-        for (a in s.actors) if (!a.gone && (a.who == Who.PERSON || a.who == Who.ZOMBIE || a.who == Who.HOERNCHEN)) for (h in hazards) {
+        for (a in s.actors) if (!a.gone && (a.who.human && a.who != Who.SITTER || a.who.prey)) for (h in hazards) {
             if (h.gone || abs(a.x - h.x) > h.r || abs(a.y - h.y) > h.r || hypot(a.x - h.x, a.y - h.y) > h.r) continue
             if (h.line == Line.STROM || h.live) { if (s.luck() < dt * 1.6f) { s.shocked(a, h.by); break } }
             else if (h.line == Line.WASSER) a.wet = .5f
@@ -179,6 +179,7 @@ class Grid(private val s: Sim) {
     fun target(l: Line, x: Float, y: Float) = nodes[l.ordinal].filter { it != null && it.thing.alive }.minByOrNull { hypot(it!!.thing.x - x, it.thing.y - y) }?.thing
 
     /** Der Entstoerdienst flickt pro Netz einen Anschluss. */
+    internal fun reflow() = flow()
     fun repair(): Int {
         var k = 0
         for (l in Line.entries) nodes[l.ordinal].firstOrNull { it != null && !it.thing.alive }?.let { it.thing.revive(); k++ }
