@@ -58,7 +58,7 @@ Zwanzig Schurken aus bekannten Trash- und Monsterfilmen treten als Stargäste au
 
 Das Spiel fragt beim Start höchstens alle sechs Stunden die GitHub-Veröffentlichungen dieses Repositorys ab. Im WLAN lädt es neue Versionen von allein, sonst per Knopf auf dem Startbildschirm. Prüfsumme, Paketname und Versionsnummer müssen stimmen, und Android nimmt nur Pakete mit demselben Signaturschlüssel. Das Repository muss dafür öffentlich sein.
 
-Neue Version veröffentlichen: `versionCode` und `versionName` erhöhen, mit demselben Schlüssel bauen, Release mit Tag `v<versionName>` und APK anlegen.
+Neue Version veröffentlichen: `versionCode` und `versionName` erhöhen und auf `main` pushen. `.github/workflows/release.yml` testet, baut, signiert und legt das Release an. Der Schlüssel liegt als Secret `KEYSTORE_BASE64` im Repository.
 
 ## Bauen
 
