@@ -4,7 +4,10 @@ import com.taynotfound.maehnado.Actor
 import com.taynotfound.maehnado.Bit
 import com.taynotfound.maehnado.Boss
 import com.taynotfound.maehnado.Event
+import com.taynotfound.maehnado.Film
 import com.taynotfound.maehnado.Junk
+import com.taynotfound.maehnado.Line
+import com.taynotfound.maehnado.Side
 import com.taynotfound.maehnado.Kind
 import com.taynotfound.maehnado.Phase
 import com.taynotfound.maehnado.Projectile
@@ -150,6 +153,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         fun seen(x: Float, z: Float) = abs(x - s.x) < near + (s.y - z).coerceAtLeast(0f) * .35f && z - s.y < 520f && s.y - z < far
         for (th in s.things) if ((th.alive || th.fall < 1f && th.kind >= Kind.HOUSE) && seen(th.x, th.y)) thing(th, s, sh.t)
         for (a in s.actors) if (seen(a.x, a.y)) actor(a, s, sh)
+        network(s, sh.t) { x, z -> seen(x, z) }
         for (q in s.shots) projectile(q, s, sh.t)
         for (q in s.marks) if (seen(q.x, q.y)) {
             m.id().t(q.x, lift(q.x, q.y) + (if (q.puddle) .6f + (q.x % 1f) * .3f else .2f), q.y)
@@ -225,13 +229,20 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             }
             return
         }
+        val pole = when (th.kind) { Kind.MAST -> Model.MAST; Kind.HYDRANT -> Model.HYDRANT; Kind.GASKASTEN -> Model.GASBOX; Kind.KRAFTWERK -> Model.POWER_PLANT; Kind.WASSERTURM -> Model.WATER_TOWER; Kind.GASTANK -> Model.GAS_TANK; else -> null }
+        if (pole != null) { val lean = (1f - d / 210f).coerceIn(0f, 1f); m.rz(-dx / d * lean * .22f * (1f + .4f * sin(t * 19f))); put(pole, m, bx = dx / d * lean * 14f, bz = dz / d * lean * 10f); return }
         if (th.kind == Kind.CAR) {
             // Autos rutschen und wackeln, bevor sie abheben
             val pull = (1f - d / 190f).coerceIn(0f, 1f)
             m.ry((if (th.w > th.d) 1.5708f else 0f) + (if (th.variant % 2 == 0) PI.toFloat() else 0f)); m.rz(sin(t * 22f + th.variant) * pull * .16f); m.t(0f, pull * pull * 7f, 0f)
             put(Model.CAR, m, s.carColor(th.variant)); return
         }
-        val wall = th0.walls[th.variant % th0.walls.size]; val roof = th0.roofs[th.variant % 3]
+        // Ohne Strom steht das Haus im Dunkeln
+        val dark = !s.grid.on(Line.STROM, th.x, th.y)
+        fun dim(c: Int) = if (!dark) c else ((c shr 16 and 255) * 11 / 20 shl 16) or ((c shr 8 and 255) * 11 / 20 shl 8) or ((c and 255) * 14 / 20)
+        val wall = dim(th0.walls[th.variant % th0.walls.size]); val roof = dim(th0.roofs[th.variant % 3])
+        if (th.alive && th.people > 0 && th.sick) for (q in 0..2) { val u = (t * .4f + q * .33f + th.variant * .1f) % 1f; put(Model.PUFF, k.id().t(th.x + sin(u * 5f + q) * 12f, th.h + 6f + u * 34f, th.y).s(8f * sin(u * 3.1f)), Side.SEUCHE.color) }
+        if (th.alive && th.fire > 0f) for (q in 0..2) put(Model.FLAME, k.id().t(th.x + (q - 1) * th.w * .3f, th.h * (if (q == 1) .85f else .5f), th.y + th.d * (if (q == 1) .1f else .45f)).s(1.1f, 1.1f + .3f * sin(t * 11f + q * 2 + th.variant), 1.1f), bx = sin(t * 8f + q) * 14f)
         val give = when (th.kind) { Kind.HOUSE -> 42f; Kind.BLOCK -> 28f; Kind.TOWER -> 11f; else -> 7f }
         val pull = if (hurt) 1f + .35f * sin(t * 34f) else (1f - d / (150f + s.r)).coerceIn(0f, 1f) * .35f * (1f + .6f * sin(t * 27f + th.x))
         val bx = dx / d * give * pull; val bz = dz / d * give * pull * .8f
@@ -322,6 +333,14 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         if (disco) m.t(0f, abs(sin(t * 7.2f + a.variant % 2 * .4f)) * 9f, 0f).ry(sin(t * 3.6f + a.variant) * 2.4f).rz(sin(t * 7.2f) * .16f)
         when (a.who) {
             Who.BOSS -> boss(a, s, t)
+            Who.SCHURKE -> a.film?.let { m.s(1f + .03f * sin(t * 8f)).rz(if (a.laugh > .1f) sin(t * 40f) * .12f else 0f); villain(it, a, t) }
+            Who.ZOMBIE -> { m.rz(sin(a.step * .7f + a.variant) * .14f).s(1.08f); put(Model.ZOMBIE, m, s.shirt(a.variant), HAIR[a.variant / 5 % HAIR.size], ice = if (icy) 1f else 0f); put(Model.MOUTH_OPEN, m); val g = sin(a.step) * .5f
+                limb(Model.LEG, -2.3f, 8f, 0f, g, 0f, 0x9FB08A); limb(Model.LEG, 2.3f, 8f, 0f, -g, 0f, 0x9FB08A); for (q in floatArrayOf(-1f, 1f)) limb(Model.ARM, q * 5f, 17f, 0f, -1.45f + .12f * sin(t * 4f + q + a.variant), 0f, s.shirt(a.variant)) }
+            Who.HOERNCHEN, Who.ZHOERNCHEN -> { val z = a.who == Who.ZHOERNCHEN; m.t(0f, abs(sin(a.step * 1.2f)) * 5f, 0f).s(1.75f); put(Model.SQUIRREL, m, if (z) 0x7DA35A else intArrayOf(0xC8682E, 0xB55426, 0x8A5A3A)[a.variant % 3], ice = if (icy) 1f else 0f); if (a.variant % 3 == 0 && !z) put(Model.HELMET, m) }
+            Who.DAEMON -> {
+                put(Model.PENTAGRAM, k.set(m).t(0f, .8f, 0f).ry(t * .8f).s(30f + 5f * a.bite)); m.t(0f, 3f + 3f * sin(t * 2.4f), 0f).s(2.1f); goat(0x3A2430, if (a.laugh > 0f) 1f else 0f, t, a.step, false)
+                put(Model.DEMON_HORNS, j.set(m).t(0f, 25f, 11.4f)); for (q in floatArrayOf(-1f, 1f)) put(Model.EYE, j.set(m).t(q * 2.6f, 27.6f, 15f).s(1.5f), 0xFF3A1E, glow = 1f)
+            }
             Who.PERSON -> if (s.level.region.theme == Theme.ICE) {
                 put(Model.PENGUIN, m.rz(sin(a.step * 1.4f) * .24f), ice = if (icy) 1f else 0f)
                 for (q in floatArrayOf(-1f, 1f)) limb(Model.WING, q * 7f, 15f, 0f, 0f, q * (if (a.panic) 1.5f + .7f * sin(t * 25f) else .25f), WHITE, ice = if (icy) 1f else 0f)
@@ -342,6 +361,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
                 put(Model.FAN_RING, m, ice = if (icy) 1f else 0f); if (icy || a.inked > 0f) put(Model.FAN_BLADES, m) else put(Model.FAN_BLADES, m.rz(t * 26f))
             }
         }
+        if (a.who == Who.PERSON && a.sick > 0f) { val u = (t * .7f + a.variant * .1f) % 1f; put(Model.PUFF, k.id().t(a.x + 4f, lift(a.x, a.y) + 34f + u * 16f, a.y).s(5f * sin(u * 3.1f)), Side.SEUCHE.color) }
         if (icy) { layer = 1; m.id().t(a.x, lift(a.x, a.y), a.y).ry(a.yaw); if (a.who == Who.TRUCK) m.s(2.6f, 1.5f, 2.8f) else if (a.who == Who.BOSS) m.s(4.6f); put(Model.ICE_CUBE, m); layer = 0 }
     }
 
@@ -362,6 +382,65 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             Boss.MANN -> { m.t(0f, 6f + 4f * sin(t * 2f), 0f).s(4.4f); put(Model.SITTER, m); layer = 1; put(Model.GLASS_BOWL, j.set(m).t(0f, 1.6f, -1f)); layer = 0 }
             Boss.OMA -> { m.s(4.8f); oma(t) ; for (q in floatArrayOf(-1f, 1f)) put(Model.TEAR, j.set(m).t(q * 3f, 28.6f, 1f).s(1.4f, 3f, 1.4f), 0xD8222A) }
             Boss.MASCHINE -> { m.t(sin(t * 47f) * 2f, 46f, cos(t * 41f) * 2f).s(4.9f); put(Model.WASHER, m); for (q in floatArrayOf(-1f, 1f)) { put(Model.EYE, k.set(m).t(q * 3.6f, 11f, 5f).s(2.9f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) } }
+        }
+    }
+
+    /** Gerader Stab zwischen zwei Punkten. */
+    private fun bar(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, w: Float, col: Int, glow: Float = 0f) {
+        val dx = x1 - x0; val dy = y1 - y0; val dz = z1 - z0; val l = sqrt(dx * dx + dy * dy + dz * dz)
+        put(Model.CUBE, k.id().t((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).ry(atan2(dx, dz)).rx(-kotlin.math.asin(dy / l)).s(w, w, l), col, glow = glow)
+    }
+
+    /** Leitungen, Pfuetzen, Funken, Gaswolken und Erbgut. */
+    private inline fun network(s: Sim, t: Float, seen: (Float, Float) -> Boolean) {
+        for (l in Line.entries) for (q in s.grid.nodes[l.ordinal]) {
+            val a = q?.thing ?: continue; val b = if (q.parent < 0) s.grid.plants[l.ordinal]!! else s.grid.nodes[l.ordinal][q.parent]!!.thing
+            if (!a.alive || !b.alive || !(seen(a.x, a.y) || seen(b.x, b.y))) continue
+            if (l == Line.STROM) for (side in floatArrayOf(-13f, 13f)) {
+                val along = abs(b.x - a.x) > abs(b.y - a.y); val ox = if (along) 0f else side; val oz = if (along) side * .2f else 0f; val top = if (q.parent < 0) 48f else 73f
+                var px = a.x + ox; var py = 73f; var pz = a.y + oz
+                for (n in 1..4) { val u = n / 4f; val nx = a.x + ox + (b.x - a.x) * u; val ny = 73f + (top - 73f) * u - sin(u * PI.toFloat()) * 17f + sin(t * 1.7f + a.x) * 1.2f; val nz = a.y + oz + (b.y - a.y) * u; bar(px, py, pz, nx, ny, nz, 1.3f, 0x2A2830); px = nx; py = ny; pz = nz }
+            } else { val c = if (l == Line.WASSER) (if (q.on) 0x3FA7D6 else 0x7A8A92) else (if (q.on) 0xF2C53D else 0x8A8268); val e = if (l == Line.WASSER) 0f else 4f; bar(a.x + e, 2.6f, a.y + e, b.x + e, 2.6f, a.y + e, 4.4f, c); if (abs(b.y - a.y) > 1f) bar(b.x + e, 2.6f, a.y + e, b.x + e, 2.6f, b.y + e, 4.4f, c) }
+        }
+        for (h in s.grid.hazards) if (seen(h.x, h.y)) {
+            val fade = min(1f, (h.life - h.age) * .8f)
+            when (h.line) {
+                Line.WASSER -> {
+                    put(Model.PUDDLE, m.id().t(h.x, 3.5f + h.x % 1f * .3f, h.y).s(h.r * fade, 1f, h.r * .8f * fade), if (h.live && (t * 14f).toInt() % 2 == 0) 0xE8F8FF else 0x4FB4E0)
+                    if (h.age < h.life * .7f) for (n in 0..6) { val u = (t * 1.4f + n / 7f) % 1f; put(Model.PUFF, m.id().t(h.x + sin(n * 2.4f) * u * 22f, 8f + u * (1f - u) * 230f, h.y + cos(n * 2.4f) * u * 16f).s(4f + 4f * u), 0xBFE6F5) }
+                }
+                Line.STROM -> for (n in 0..3) { val a = ((t * 17f).toInt() * 37 + n * 97) % 63 * .1f; val r = h.r * (.4f + (n * 31 + (t * 17f).toInt() * 7) % 10 * .05f); bar(h.x, 6f, h.y, h.x + cos(a) * r, 8f + (n * 13 + (t * 17f).toInt()) % 22, h.y + sin(a) * r, 1.8f, 0xBFF0FF, 1f) }
+                Line.GAS -> for (n in 0..6) { val a = n * .9f + t * .5f; val u = h.r * (.3f + n % 3 * .3f); put(Model.PUFF, m.id().t(h.x + cos(a) * u, 12f + 7f * sin(t * 1.6f + n), h.y + sin(a) * u * .8f).s(h.r * .2f * fade), 0xD8D964) }
+            }
+            if (h.live) for (n in 0..2) { val a = ((t * 13f).toInt() * 41 + n * 71) % 63 * .1f; bar(h.x, 5f, h.y, h.x + cos(a) * h.r * .9f, 7f, h.y + sin(a) * h.r * .7f, 1.6f, 0xE8FBFF, 1f) }
+        }
+        for (o in s.orbs) if (seen(o.x, o.y)) put(Model.DNA, m.id().t(o.x, 10f + 5f * sin(t * 3f + o.x), o.y).ry(t * 2.4f).s(1.5f * min(1f, o.age * 4f)), glow = .15f)
+    }
+
+    /** Die zwanzig Filmschurken. Ausgangsmatrix steht am Boden, Blick nach +z. */
+    private fun villain(f: Film, a: Actor, t: Float) {
+        val bob = abs(sin(a.step))
+        when (f) {
+            Film.NACHBAR -> { m.s(2.3f).rz(sin(t * 1.6f) * .1f); put(Model.ZOMBIE, m, 0x3A3A46, 0x9A8F86); put(Model.MOUTH_OPEN, m); for (q in floatArrayOf(-1f, 1f)) { limb(Model.LEG, q * 2.3f, 8f, 0f, q * sin(a.step) * .4f, 0f, 0x55555F); limb(Model.ARM, q * 5f, 17f, 0f, -1.4f + .1f * sin(t * 3f + q), 0f, 0x3A3A46) } }
+            Film.BAER -> { m.t(0f, bob * 7f, 0f).rz(sin(t * 31f) * .05f).s(2.2f); put(Model.BEAR, m, 0x7A4A2A) }
+            Film.REIFEN -> { m.t(0f, 28f, 0f).ry(1.5708f).rz(-t * 5f).s(2f); put(Model.TIRE, m); m.id().t(a.x, 30f, a.y).ry(a.yaw + 1.5708f); for (q in floatArrayOf(-1f, 1f)) { put(Model.EYE, k.set(m).t(q * 7f, 6f, 10f).s(6f), WHITE); put(Model.PUPIL, k.t(0f, 0f, .7f).s(.45f)) } }
+            Film.GELEE -> { val w = sin(t * 4f) * .1f; put(Model.BLOB, m.s(1.9f * (1f + w), 1.9f * (1f - w), 1.9f * (1f + w)), 0xE0506E) }
+            Film.SCHLANGE -> put(Model.SNAKE, m.ry(sin(t * 5f) * .18f).s(2.2f), 0x5E8C3A)
+            Film.KUSCHEL -> { m.t(0f, bob * 9f, 0f).s(1.8f); put(Model.CRITTER, m, 0x5E9A45) }
+            Film.SPINNE -> put(Model.SPIDER, m.t(0f, abs(sin(t * 9f)) * 2f, 0f).s(2f), 0x4A3A56)
+            Film.PUPPE -> { m.s(1.7f); human(0xD8222A, 0xE0602A, a.step, true, 0f, t); m.t(0f, 4.4f, 0f); put(Model.BROW, j.set(m).t(-2.4f, 19.6f, 6f).rz(-.5f).s(2f)); put(Model.BROW, j.set(m).t(2.4f, 19.6f, 6f).rz(.5f).s(2f)) }
+            Film.FLIEGE -> { m.t(0f, 36f + sin(t * 7f) * 6f, 0f).s(2.4f); put(Model.FLY_BODY, m); for (q in floatArrayOf(-1f, 1f)) put(Model.FLY_WING, j.set(m).t(q * 2f, 3.4f, 0f).ry(-q * .7f).rz(q * (.5f + .6f * sin(t * 70f)))) }
+            Film.ECHSE -> { m.rz(sin(a.step * .5f) * .08f).s(3f); put(Model.KAIJU, m, 0x4F6F56); if (sin(t * 1.3f) > .6f) for (n in 0..3) put(Model.PUFF, k.set(m).t(0f, 32f, 14f + n * 6f).s(2.4f + n * 1.4f), 0x9FE8FF, glow = .6f) }
+            Film.CAMPER -> { m.s(2.4f); human(0x4A5A46, 0x2B2430, a.step, false, 0f, t); put(Model.MASK, m) }
+            Film.MUTTI -> { m.s(2.5f).rz(sin(t * 3f) * .06f); oma(t); for (q in floatArrayOf(-1f, 1f)) put(Model.TEAR, j.set(m).t(q * 3f, 17f, 6f).s(1f, 1.6f, 1f), 0x8FB56A) }
+            Film.SPRITZE -> { m.s(2.2f); human(0xF4F7F8, 0x2B2430, a.step, false, 0f, t); put(Model.COAT, m) }
+            Film.WALDGEIST -> { m.t(0f, 8f + 5f * sin(t * 2.2f), 0f).s(2.3f); put(Model.DEVIL, m, 0x5A4A3A, 0x2A1C1C); put(Model.MOUTH_OPEN, m); for (q in floatArrayOf(-1f, 1f)) limb(Model.ARM, q * 5f, 17f, 0f, sin(t * 9f + q) * .5f, q * 2f, 0x5A4A3A) }
+            Film.HAI -> { m.t(0f, 30f + sin(t * 3f) * 4f, 0f).ry(sin(t * 6f) * .16f).s(2f); put(Model.SHARK, m); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.1f + .4f * abs(sin(t * 6f)))) }
+            Film.FLUGHAI -> { for (n in 0..7) { val an = t * 9f + n * .8f; put(Model.PUFF, k.set(m).t(cos(an) * (6f + n * 2.4f), 4f + n * 7f, sin(an) * (6f + n * 2.4f)).s(7f + n), 0xDDE6EA) }; m.t(0f, 66f, 0f).ry(t * 4f).rz(.3f).s(1.8f); put(Model.SHARK, m); put(Model.SHADES, j.set(m).t(0f, 3f, 13f).s(1.3f)); put(Model.SHARK_JAW, m.t(0f, -4.6f, 8f).rx(.3f)) }
+            Film.MARS -> { put(Model.MARTIAN, m.t(0f, bob * 3f, 0f).s(2.2f)) }
+            Film.CLOWN -> { m.t(0f, bob * 5f, 0f).s(2.3f); human(0x5CB8A8, 0xF4EFE2, a.step, true, 0f, t); put(Model.CLOWN, m) }
+            Film.PULLI -> { m.s(2.3f); human(0xC2303E, 0x5B3C2C, a.step, false, 0f, t); put(Model.CLAWS, m) }
+            Film.TOMATE -> { m.t(0f, bob * 12f, 0f).rx(sin(a.step) * .3f).s(1.9f); put(Model.TOMATO, m) }
         }
     }
 

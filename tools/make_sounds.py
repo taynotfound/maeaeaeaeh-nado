@@ -287,6 +287,36 @@ def nonsense():
     save("boss_dead", norm(np.tanh(1.5 * mix(2.9, (0, throat([420, 520, 300, 160], .8, AH, .08), .8), (.2, fall, .35), (1.15, boom, 1.4)))), "80k")
 
 
+def outbreak():
+    """Konkurrenz und kaputte Leitungen."""
+    n = int(.5 * SR)
+    gate = np.repeat(rng.random(50) > .42, n // 50 + 1)[:n]
+    save("zap", norm(fade((np.sign(sweep(.5, 110, 95)) * .5 + noise(.5, 1500, 9000)[:n]) * gate * np.exp(-t(.5) * 4))))
+    save("hiss", norm(fade(noise(1.2, 2500, 11000) * (.7 + .3 * np.sin(2 * np.pi * 7 * t(1.2))), .05, .5), .5))
+    x = t(1.5)
+    save("boom", norm(fade(np.tanh(3 * (sweep(1.5, 120, 28, .4) * np.exp(-x * 3.4) + noise(1.5, 30, 1800) * np.exp(-x * 4.5))), .002, .3)))
+    # Stimmen: Saegezahn durch zwei Formanten
+    def voice(d, f, forms, rough=0.0):
+        ph = np.cumsum(f * (1 + rough * band(rng.standard_normal(int(d * SR)), 5, 40) * 6)) / SR
+        saw = 2 * (ph % 1) - 1
+        return norm(sum(band(saw, a, b) * g for a, b, g in forms))
+    x = t(1.2)
+    save("zombie", norm(fade(voice(1.2, 78 - 18 * x + 5 * np.sin(2 * np.pi * 5 * x), [(250, 700, 1), (900, 1300, .5)], .05) + .15 * noise(1.2, 300, 2500), .15, .4)))
+    y = np.zeros(int(.75 * SR))
+    for k in range(7):
+        s = fade(sweep(.055, 3400 + 500 * (k % 3), 2100, .7) + .3 * noise(.055, 2500, 8000)[:int(.055 * SR)], .004, .03)
+        i = int((.02 + k * .095) * SR); y[i:i + len(s)] += s
+    save("squirrel", norm(y, .7))
+    x = t(1.5)
+    f = (92 - 22 * x) * (1 + .09 * np.sign(np.sin(2 * np.pi * 9 * x)))
+    d = voice(1.5, f, [(400, 900, 1), (1500, 2300, .6)], .03) + .6 * voice(1.5, f / 2, [(80, 400, 1)])
+    save("demon", norm(fade(np.tanh(2 * mix(1.5, (0, d, 1), (.16, d, .4), (.31, d, .22))), .03, .5)))
+    save("cough", norm(mix(.62, (0, fade(noise(.2, 350, 2600) * np.exp(-t(.2) * 14), .004), 1), (.27, fade(noise(.3, 300, 2200) * np.exp(-t(.3) * 11), .004), .8), (0, fade(sweep(.12, 260, 150)), .4), (.27, fade(sweep(.14, 230, 130)), .35))))
+    save("dna", norm(mix(.6, *[(k * .06, fade(sweep(.22, q, q) * np.exp(-t(.22) * 14)), 1) for k, q in enumerate((523, 659, 784, 1047, 1319))]), .7))
+    x = t(1.1)
+    save("tape", norm(mix(1.3, (0, fade(noise(.05, 200, 3000), .002, .02), 1), (.1, fade(noise(.06, 150, 2000), .002, .03), .9), (.2, fade(sweep(1.1, 60, 420, .5) * .5 + .25 * noise(1.1, 1200, 5000) * (.6 + .4 * np.sin(2 * np.pi * 22 * x)), .1, .25), .7))))
+
+
 def music2():
     """Zweites Stueck: Dur-Marsch fuer Kazoo, Tuba und Waschbrett. 16 Takte, Schleife."""
     beat = 60 / 126
@@ -385,4 +415,5 @@ if __name__ == "__main__":
     drama()
     comedy()
     nonsense()
+    outbreak()
     music2()

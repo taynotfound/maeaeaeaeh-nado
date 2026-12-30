@@ -32,6 +32,11 @@ class ScreenTest {
         val med = HashMap<Int, Int>()
         override fun medals(level: Int) = med[level] ?: 0
         override fun setMedals(level: Int, bits: Int) { med[level] = bits }
+        override var dna = 0; val known = HashSet<Tech>(); val tapes = HashSet<Film>()
+        override fun tech(t: Tech) = t in known
+        override fun learn(t: Tech) { known += t }
+        override fun film(f: Film) = f in tapes
+        override fun addFilm(f: Film) { tapes += f }
     }
 
     private class Log : Speaker {
@@ -96,7 +101,7 @@ class ScreenTest {
         shot("02_karte_neu")
         mem.unlocked = 11; mem.coins = 1234; for (k in 0..10) mem.med[k] = intArrayOf(7, 1, 3, 5)[k % 4]
         tap(360f, 140f); frame(60); shot("03_karte_mitte")
-        tap(200f, vh - 45f); assertEquals(Screen.SHOP, game.screen)
+        tap(74f, vh - 45f); assertEquals(Screen.SHOP, game.screen)
         mem.lv[0] = 3; mem.lv[2] = 8
         shot("04_laden")
         // Reifen kaufen: 70 Schrott
@@ -192,6 +197,51 @@ class ScreenTest {
         println("== " + all.joinToString { "${it.first}=${it.second}" })
         for (l in listOf(World.levels.first(), World.levels.last())) { val s = Sim(l, IntArray(Up.entries.size), log, 1); println("== Boden ${Ground.build(s.size, s.cells, Sim.CELL, Sim.STREET, Sim.BLOCK, s.blocks.map { Triple(it.x, it.y, it.park) }, l.region.theme).n / Builder.STRIDE / 3}, Leute ${s.actors.size}, Dinge ${s.things.size}") }
         assertTrue(all.all { it.second < 5000 })
+    }
+
+    @Test fun forschungUndVideothek() {
+        mem.unlocked = 30; mem.dna = 90; for (k in listOf(Tech.SCHWINDEL, Tech.SCHNUPFEN, Tech.AUGE)) mem.known += k
+        for (f in listOf(Film.HAI, Film.ECHSE, Film.TOMATE, Film.PUPPE, Film.NACHBAR)) mem.tapes += f; mem.lv[0] = 2; mem.lv[2] = 1
+        frame(); tap(200f, vh - 60f); tap(200f, vh - 45f); assertEquals(Screen.LAB, game.screen); frame(20); shot("70_symptome")
+        val top = 40 / 1.8f; val y0 = top + 76f + 160f; val step = min(118f, (vh - 158f - y0) / 4)
+        tap(72f, y0 + step); shot("71_knoten"); val had = mem.dna; tap(294f, vh - 40f); assertTrue(Tech.SOG in mem.known); assertEquals(had - Tech.SOG.cost, mem.dna)
+        Branch.entries.forEachIndexed { k, b -> if (k > 0) { tap(60f + k % 3 * 128f, top + 94f + k / 3 * 42f); shot("72_" + b.name.lowercase()) } }
+        assertTrue(game.back()); assertEquals(Screen.MAP, game.screen)
+        tap(326f, vh - 45f); assertEquals(Screen.FILMS, game.screen); shot("73_filme"); game.down(300f, 1400f); game.move(300f, 200f); game.up(); shot("74_filme_unten"); assertTrue(game.back()); assertEquals(Screen.MAP, game.screen)
+    }
+
+    @Test fun forschungMittenImEinsatz() {
+        mem.dna = 50; game.play(6); drive(2f); game.back(); assertTrue(game.paused); shot("75_pause")
+        tap(200f, vh / 2f + 10f); println("== Schirm ${game.screen}")
+        if (game.screen == Screen.LAB) { assertTrue(game.back()); assertEquals(Screen.PLAY, game.screen); assertTrue(game.paused) } else error("Forschung nicht erreicht")
+    }
+
+    private fun villains(from: Int) {
+        for (n in from until from + 5) { val f = Film.entries[n]
+            game.play(f.regions[0] * 3); drive(1f); game.up(); val s = game.sim!!; s.out.premiere(f); val a = s.actors.last { it.film == f }
+            s.things.removeAll { it.kind != Kind.MAST && it.dist(s.x, s.y) < 330f }; s.time = 9f
+            repeat(50) { s.puste = s.maxPuste; a.x = s.x + 105f; a.y = s.y + 70f; frame() }; shot("80_film_%02d".format(n)) }
+    }
+    @Test fun schurkenA() = villains(0)
+    @Test fun schurkenB() = villains(5)
+    @Test fun schurkenC() = villains(10)
+    @Test fun schurkenD() = villains(15)
+
+    @Test fun konkurrenzUndLeitungen() {
+        game.play(12); drive(1f); game.up(); val s = game.sim!!
+        for (k in 0..3) s.spawn(Who.ZOMBIE, s.x + 60f + k * 22f, s.y + 90f); for (k in 0..3) s.spawn(Who.HOERNCHEN, s.x - 120f + k * 24f, s.y + 100f); s.spawn(Who.ZHOERNCHEN, s.x + 20f, s.y + 120f)
+        s.grid.leak(Line.WASSER, s.x - 90f, s.y + 40f, Side.STURM, 1f); s.grid.leak(Line.STROM, s.x + 110f, s.y - 10f, Side.STURM, 1f); s.grid.leak(Line.GAS, s.x - 60f, s.y - 130f, Side.STURM, 1f)
+        s.orbs += Orb(s.x + 60f, s.y + 40f); s.spawn(Who.DAEMON, s.x + 130f, s.y + 60f).bite = 2f
+        s.things.filter { it.alive && it.kind >= Kind.HOUSE }.sortedBy { it.dist(s.x, s.y) }.drop(1).take(3).forEachIndexed { k, th -> if (k < 2) s.ignite(th, Side.ZIEGE) else s.out.infect(th) }
+        frame(14); shot("81_konkurrenz"); s.damage(s.grid.plants[0]!!, 99999f); s.x = s.grid.plants[1]!!.x; s.y = s.grid.plants[1]!!.y + 120f; frame(50); shot("82_blackout")
+    }
+
+    @Test fun updateLiestNurEigeneVeroeffentlichungen() {
+        fun j(tag: String, url: String) = "{\"tag_name\":\"$tag\",\"assets\":[{\"name\":\"a.apk\",\"size\":5,\"digest\":\"sha256:ab\",\"browser_download_url\":\"$url\"}]}"
+        val ok = Release.parse(j("v5.1", "https://github.com/taynotfound/sharknadolikegame/releases/download/v5.1/a.apk"))!!
+        assertEquals("5.1", ok.version); assertEquals("ab", ok.sha256)
+        assertEquals(null, Release.parse(j("v9", "https://example.com/a.apk"))); assertEquals(null, Release.parse("{\"message\":\"Not Found\"}"))
+        assertTrue(Release.newer("5.1", "5.0") && Release.newer("5.10", "5.9") && Release.newer("6", "5.9") && !Release.newer("5.0", "5.0") && !Release.newer("4.9", "5.0") && !Release.newer("x", "5.0"))
     }
 
     @Test fun symbol() {

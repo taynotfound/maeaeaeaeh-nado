@@ -1,7 +1,8 @@
 package com.taynotfound.maehnado
 
 /** Anlaesse, zu denen der Liveticker etwas zu sagen hat. */
-enum class News { START, HOUSE, KIDS, BRAIN, SHARK, SQUID, DIXI, LANDMARK, SITTER, CHAIN, RAGE, LOW, GOATS, TRUCK, CAR, IDLE, OMA, COW, TUBA, BOSS, BOSS_DEAD, DISCO, GIANT, PIZZA, FART, SALE }
+enum class News { START, HOUSE, KIDS, BRAIN, SHARK, SQUID, DIXI, LANDMARK, SITTER, CHAIN, RAGE, LOW, GOATS, TRUCK, CAR, IDLE, OMA, COW, TUBA, BOSS, BOSS_DEAD, DISCO, GIANT, PIZZA, FART, SALE,
+    POWER, WATER, GAS, PUMP, BOOM, FIRE, ZOMBIE, SQUIRREL, ZSQUIRREL, DEMON, PLAGUE, FILM, FULLMOON, VACCINE, SERVICE, NUTS, GRAVES, SHORT, CINEMA, PAPER, BEER }
 
 /** Alles Gesprochene und Geschriebene. Wer lustiger ist, darf hier anbauen. */
 object Jokes {
@@ -11,6 +12,10 @@ object Jokes {
         "Kevin, rein mit dir!", "Ich hab doch gelüftet!", "Bitte hinten anstellen!", "Ich hab Rücken!", "Erst die Miete, jetzt das!", "Wo ist der Betriebsrat?",
         "Mein Balkonkraftwerk!", "Ich hab noch Pfand oben!", "Das war denkmalgeschützt!", "Ich bin nur zu Besuch!", "Nicht die gute Gardine!", "Ist das Kunst?", "Muss ich da jetzt mit?", "Ich hab eine Brille auf!",
         "Wer passt auf den Hamster auf?", "Das kommt in die Bewertung!", "Ich hatte Vorfahrt!", "Mama hatte recht!", "Der Akku ist auch gleich leer!", "Ich möchte Ihren Chef sprechen!", "Bei uns im Dorf gab es das nicht!")
+    val zombie = listOf("Gehirn?", "Hrrrgh. Moin.", "Langsam, langsam.", "Mein Arm! Ach, da.", "Früher war ich Beamter.", "Vegan? Gehirn aus Soja?", "Ich bin schon tot, danke.")
+    val squirrel = listOf("Weltherrschaft! Dann Nüsse!", "Erst der Strom, dann ihr!", "Nieder mit dem Vogelhaus!", "Ich weiß, wo du schläfst.", "Für den Haselstrauch!", "Wo hab ich die Bombe vergraben?")
+    val demon = listOf("Mäh, Sterblicher.", "Sechs, sechs, sechs Kilo Heu!", "Unterschreib hier. Mit Klee.", "Die Finsternis ist trächtig.")
+    val sick = listOf("Hatschi!", "Nur 37,2. Ich sterbe!", "Ist das ansteckend? Hust.", "Hat jemand ein Taschentuch?", "Meine Nase hat Durchfall!")
     /** In Sonderlagen redet man anders. */
     val local = mapOf(
         Theme.MEER to listOf("Blubb!", "Blubb blubb Hausrat!", "Mein Haus ist undicht!", "Wer hat den Stöpsel gezogen?", "Nicht das Aquarium!", "Ich kann gar nicht schwimmen!"),
@@ -50,6 +55,27 @@ object Jokes {
         News.PIZZA to listOf("Pizzabote trotzt Sturm. 30 Minuten eingehalten.", "Mit extra Zwiebeln. Das merkt man.", "Trinkgeld weggeweht."),
         News.FART to listOf("Sturm hatte Bohnen. Anwohner informiert.", "Bitte Fenster und Nasen geschlossen halten.", "Methanwerte: ja."),
         News.SALE to listOf("Alles muss raus. Auch die Wände.", "Zwei Trümmer zum Preis von einem.", "Rabatt auf Ruinen."),
+        News.POWER to listOf("Stromausfall. Jugend spricht mit Eltern.", "Licht weg. Vermieter: »War so abgemacht.«", "Kabel liegt offen. Bitte nicht probieren."),
+        News.WATER to listOf("Rohrbruch. Stadt wirbt jetzt mit Seeblick.", "Hydrant sprudelt. Hunde irritiert.", "Kein Wasser mehr. Feuerwehr bläst."),
+        News.GAS to listOf("Es riecht nach Gas. Oder nach Bernd.", "Küche kalt. Alle suchen eine Pizzeria.", "Bitte jetzt kein Räucherstäbchen."),
+        News.PUMP to listOf("Kein Strom, keine Pumpe, kein Kaffee.", "Wasserturm leer. Stecker war gezogen.", "Physik: Wasser braucht Strom, um hochzulaufen."),
+        News.BOOM to listOf("Gas trifft Funke. Es war sofort Liebe.", "Knall gehört. Grillsaison eröffnet.", "Haus jetzt mit offenem Grundriss."),
+        News.FIRE to listOf("Es brennt. Nachbar holt Würstchen.", "Feuer greift über. Wasser war aus.", "Brandschutzbeauftragter hatte Urlaub."),
+        News.ZOMBIE to listOf("Tote stehen auf. Rentenkasse entsetzt.", "Zombies in der Innenstadt. Tempo wie immer.", "Zombie sucht Gehirn. Im Rathaus Fehlanzeige."),
+        News.SQUIRREL to listOf("Eichhörnchen fordern Weltherrschaft. Und Nüsse.", "Nagetiere besetzen Umspannwerk.", "Eichhörnchen gründen Partei. Umfrage: 12 Prozent."),
+        News.ZSQUIRREL to listOf("Untotes Eichhörnchen gesichtet. Es vergaß, wo es begraben war.", "Zombiehörnchen: niedlich bis zum Biss."),
+        News.DEMON to listOf("Ziege beschwört Finsternis. Frisst danach Hecke.", "Pentagramm im Vorgarten. Ordnungsamt misst nach.", "Kirche warnt vor Paarhufern."),
+        News.PLAGUE to listOf("Neue Krankheit. Symptome: ja.", "Alle husten. Keiner war's.", "Ärzte raten zu Tee. Tee ist aus."),
+        News.FILM to listOf("Filmmonster in der Stadt. Drehgenehmigung fehlt.", "Trashfilm bricht aus. Kritik gemischt.", "Statist verlangt Gage von Ungeheuer."),
+        News.FULLMOON to listOf("Vollmond. Ziege dreht auf.", "Mond voll. Kneipe auch."),
+        News.VACCINE to listOf("Impfbus hält. Virus steigt aus.", "Alle geimpft, die Pflaster haben Dinos."),
+        News.SERVICE to listOf("Stadtwerke reparieren Leitung. Rechnung kommt.", "Techniker war da. Zwischen 8 und 16 Uhr."),
+        News.NUTS to listOf("Rekordernte bei Nüssen. Das bedeutet Krieg.", "Eichhörnchen rekrutieren auf dem Spielplatz."),
+        News.GRAVES to listOf("Friedhof hat Tag der offenen Tür.", "Grabstein zu vermieten, kaum benutzt."),
+        News.SHORT to listOf("Kurzschluss. Jemand hat Toast in den Föhn gesteckt.", "Sicherung raus. Hausmeister auch."),
+        News.CINEMA to listOf("Freiluftkino außer Kontrolle.", "Vorstellung ausverkauft, Publikum verspeist."),
+        News.PAPER to listOf("Klopapier im Angebot. Alle rennen.", "Panikkäufe: Nudeln, Papier, Nudeln aus Papier."),
+        News.BEER to listOf("Freibier im Auge des Sturms!", "Wer zuerst weht, trinkt zuerst."),
         News.IDLE to listOf("Umfrage: 60 Prozent dagegen, 40 weggeflogen.", "Taube behält als Einzige die Nerven.", "Bahn fährt trotzdem nicht.", "Horoskop: Heute lieber nicht wohnen.", "Mann saugt Einfahrt. Unverdrossen.", "Wetterfrosch hat gekündigt.", "Jürgens Katze heißt auch Jürgen.", "Meteorologe: »Ich hab Kunst studiert.«", "Jürgen weiterhin vermisst.", "Bäckerei hat noch geöffnet.", "Gartenzwerg in 300 Metern Höhe gesichtet.", "Nachbar findet, der Wind sei zu laut.", "Ordnungsamt verteilt Knöllchen an Luft.")
     )
     fun line(n: News, k: Int) = news.getValue(n).let { it[k % it.size] }
@@ -72,11 +98,20 @@ enum class Wish(val want: (Int) -> Int, val text: String, val why: String) {
 }
 
 /** Zwischenfaelle, die niemand bestellt hat. */
-enum class Event(val title: String, val length: Float, val news: News) {
+enum class Event(val title: String, val length: Float, val news: News, val needs: Side? = null) {
     COWS("KUHREGEN!", 2f, News.COW),
     DISCO("DISCO!", 7f, News.DISCO),
     GIANT("ALLE RIESIG!", 9f, News.GIANT),
     PIZZA("PIZZA IST DA!", 2f, News.PIZZA),
     FART("BOHNENEINTOPF!", 6f, News.FART),
-    SALE("SCHLUSSVERKAUF!", 9f, News.SALE)
+    SALE("SCHLUSSVERKAUF!", 9f, News.SALE),
+    FULLMOON("VOLLMOND!", 10f, News.FULLMOON, Side.ZIEGE),
+    VACCINE("IMPFBUS!", 2f, News.VACCINE, Side.SEUCHE),
+    SERVICE("STÖRDIENST!", 2f, News.SERVICE),
+    NUTS("NUSSERNTE!", 2f, News.NUTS, Side.HOERNCHEN),
+    GRAVES("TOTENSONNTAG!", 2f, News.GRAVES),
+    SHORT("KURZSCHLUSS!", 2f, News.SHORT),
+    CINEMA("FILMABEND!", 2f, News.CINEMA),
+    PAPER("KLOPAPIER DA!", 2f, News.PAPER),
+    BEER("FREIBIER!", 7f, News.BEER)
 }

@@ -11,7 +11,8 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 enum class Sfx { GOAT_LAUGH, GOAT_SHORT, GOAT_SHORT2, SPLAT, FLY, BRAIN, CRUNCH, SMALL, CHOMP, SQUID, KIDS, FREEZE, SPLASH, TIRE, GUST, CLICK, NOPE, BUY, THUNDER, STAGE, PLING, RAGE, SCREAM, SCREAM2, FLUSH, NEWS,
-    MOO, MOO2, OMA, BONK, TUBA, FART, FART2, BURP, BOING, HONK, ALARM, DISCO, KACHING, BOSS, BOSS_HIT, BOSS_DEAD, DUCK, NOOT, TROMBONE, SLIDE, CROWD, DRUM, HICCUP, BLUBB, SHEEP, BELL }
+    MOO, MOO2, OMA, BONK, TUBA, FART, FART2, BURP, BOING, HONK, ALARM, DISCO, KACHING, BOSS, BOSS_HIT, BOSS_DEAD, DUCK, NOOT, TROMBONE, SLIDE, CROWD, DRUM, HICCUP, BLUBB, SHEEP, BELL,
+    ZAP, HISS, BOOM, ZOMBIE, SQUIRREL, DEMON, COUGH, DNA, TAPE }
 
 /** Alles, was die Simulation nach aussen meldet. */
 interface Fx {
@@ -24,8 +25,11 @@ abstract class Ent(@JvmField var x: Float, @JvmField var y: Float) {
     open val sortY: Float get() = y
 }
 
-enum class Kind(val hp: Float, val value: Int) {
-    BENCH(1f, 1), TREE(5f, 1), CAR(12f, 2), HOUSE(34f, 5), BLOCK(80f, 11), TOWER(150f, 22), LANDMARK(330f, 70)
+/** people: gemeldete Bewohner. */
+enum class Kind(val hp: Float, val value: Int, val people: Int = 0) {
+    BENCH(1f, 1), TREE(5f, 1), CAR(12f, 2),
+    MAST(9f, 2), HYDRANT(6f, 1), GASKASTEN(7f, 1), KRAFTWERK(90f, 14), WASSERTURM(80f, 12), GASTANK(70f, 12),
+    HOUSE(34f, 5, 5), BLOCK(80f, 11, 14), TOWER(150f, 22, 30), LANDMARK(330f, 70, 24);
 }
 
 /** Gebaeude und Zeug. x/y ist die Mitte der Grundflaeche w*d, h die Hoehe. */
@@ -33,6 +37,13 @@ class Thing(val kind: Kind, x: Float, y: Float, val w: Float, val d: Float, val 
     val maxHp = kind.hp * hpMul
     var hp = maxHp
     var hurt = 0f
+    var people = kind.people
+    var sick = false
+    var fever = 0f
+    /** Brenndauer, 0 = brennt nicht. */
+    var fire = 0f
+    var fireBy = Side.STURM
+    fun revive() { hp = maxHp; fall = 0f }
     /** Laeuft nach dem Ende von 0 bis 1, solange das Haus in sich zusammensackt. */
     var fall = 0f
     val alive get() = hp > 0f
@@ -40,7 +51,7 @@ class Thing(val kind: Kind, x: Float, y: Float, val w: Float, val d: Float, val 
     fun dist(px: Float, py: Float) = hypot(max(0f, abs(px - x) - w / 2), max(0f, abs(py - y) - d / 2))
 }
 
-enum class Who { PERSON, KID, GOAT, TRUCK, SITTER, BOSS }
+enum class Who { PERSON, KID, GOAT, TRUCK, SITTER, BOSS, ZOMBIE, HOERNCHEN, ZHOERNCHEN, DAEMON, SCHURKE }
 
 class Actor(val who: Who, x: Float, y: Float, val variant: Int) : Ent(x, y) {
     var vx = 0f; var vy = 0f
@@ -51,6 +62,13 @@ class Actor(val who: Who, x: Float, y: Float, val variant: Int) : Ent(x, y) {
     var panic = false
     var gone = false
     var timer = 0f
+    var bite = 0f
+    /** Sekunden seit der Ansteckung, 0 = gesund. */
+    var sick = 0f
+    var wet = 0f
+    var film: Film? = null
+    var aim: Thing? = null
+    var prey: Actor? = null
     var face = 1f
     /** Geglaettete Blickrichtung und Schrittphase, nur fuer das Bild. */
     var yaw = 0f
@@ -92,6 +110,9 @@ class Mark(val x: Float, val y: Float, val w: Float, val d: Float, val color: In
 /** Sprechblase, haengt an einer Figur. */
 class Bubble(val who: Actor, val text: String) { var age = 0f }
 
+/** Erbgut zum Einsammeln, Waehrung des Forschungsbaums. */
+class Orb(val x: Float, val y: Float) { var age = 0f }
+
 class Ring(val x: Float, val y: Float, val r: Float) { var age = 0f }
 
 /** Kleinkram und Leute auf dem Weg in den Trichter. Nur Optik. */
@@ -120,7 +141,9 @@ enum class Phase { RUN, WON, LOST }
 
 class Block(val x: Float, val y: Float, val park: Boolean)
 
-class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = level.index * 977 + 13) {
+class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = level.index * 977 + 13,
+    /** Erforschte Knoten und schon bekannte Schurken. */
+    tech: Set<Tech> = emptySet(), private val known: Set<Film> = emptySet()) {
     companion object {
         const val BLOCK = 270f
         const val STREET = 62f
@@ -135,8 +158,15 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
     }
 
     private val rnd = Random(seed)
+    internal fun luck() = rnd.nextFloat()
     /** Kopie: Perks gelten nur fuer diesen Ort. */
     val lv = bought.copyOf()
+    private val tech = tech.toMutableSet()
+    fun has(k: Tech) = k in tech
+    fun isNew(f: Film) = f !in known && caughtBefore(f)
+    private fun caughtBefore(f: Film) = out.caught.count { it == f } == 1
+    /** Mitten im Einsatz entwickelt: wirkt sofort. */
+    fun learn(k: Tech) { tech += k }
     private val i = level.index
     private fun up(u: Up) = lv[u.ordinal]
     /** Schwierigkeit: steigt gegen Ende kaum noch, weil dann alle Upgrades ausgereizt sind. */
@@ -144,7 +174,7 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
 
     val cells = min(7, 4 + i / 9)
     val size = cells * CELL + STREET
-    private val hpMul = 1f + .34f * min(hard, 12f) + .085f * max(0f, hard - 12f)
+    internal val hpMul = 1f + .34f * min(hard, 12f) + .085f * max(0f, hard - 12f)
     private val airQuality = .72f / (1f + .013f * hard)
 
     val things = ArrayList<Thing>()
@@ -214,6 +244,22 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
     private var eventIn = if (i == 0) 26f else 13f + seed % 7
     private var lastEvent: Event? = null
     private var puff = 0f
+    // Wettbewerb um die Bevoelkerung
+    val kills = IntArray(Side.entries.size)
+    var population = 0; private set
+    val persons get() = actors.count { it.who == Who.PERSON && !it.gone }
+    /** Staerkster Rivale. */
+    val rival get() = Side.entries.drop(1).maxBy { kills[it.ordinal] }
+    val ahead get() = kills[0] > kills[rival.ordinal]
+    /** Wer dich ueberholt hat, falls es daran lag. */
+    var lostTo: Side? = null; private set
+    var rivals = 0; internal set
+    var dna = 0; internal set
+    val orbs = ArrayList<Orb>()
+    private var orbIn = 0
+    private var warned = false
+    val grid = Grid(this)
+    val out = Outbreak(this)
     val sucked = ArrayList<Sucked>()
     val bolts = ArrayList<Bolt>()
 
@@ -223,9 +269,9 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
     var shake = 0f
     var scrap = 0; private set
     private var total = 0
-    private var broken = 0
     val target = min(.8f, .58f + i * .006f)
-    val progress get() = if (total == 0) 0f else broken.toFloat() / total
+    /** Anteil der Bevoelkerung, den irgendwer geholt hat. */
+    val progress get() = if (population == 0) 0f else kills.sum().toFloat() / population
     var peopleShocked = 0; private set
     var brains = 0; private set
     private var truckTimer = 0f
@@ -233,17 +279,21 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
 
     init {
         build()
+        grid.build()
+        population = things.sumOf { it.people } + persons
         r = radius()
     }
 
-    private fun radius() = (33f + 3.6f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 1.22f else 1f)
+    private fun radius() = (33f + 3.6f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 1.22f else 1f) * (if (has(Tech.KATEGORIE)) 1.14f else 1f)
     fun speed() = (165f + 13f * up(Up.TEMPO)) * (if (frenzy > 0f) 1.3f else 1f) * (if (event == Event.FART) 1.4f else 1f)
 
     // ---------------------------------------------------------------- Stadtplanung
 
-    private fun add(k: Kind, px: Float, py: Float, w: Float, d: Float, h: Float) {
-        things += Thing(k, px, py, w, d, h, rnd.nextInt(1000), hpMul)
+    internal fun add(k: Kind, px: Float, py: Float, w: Float, d: Float, h: Float): Thing {
+        val t = Thing(k, px, py, w, d, h, rnd.nextInt(1000), hpMul)
+        things += t
         if (k != Kind.BENCH) total += k.value
+        return t
     }
 
     private fun build() {
@@ -297,8 +347,9 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
     }
 
     private fun rnd(a: Float, b: Float) = a + rnd.nextFloat() * (b - a)
+    internal fun street() = streetPos()
     private fun streetPos() = rnd.nextInt(cells + 1) * CELL + STREET / 2 + rnd(-20f, 20f)
-    private fun spawn(w: Who, px: Float, py: Float) = Actor(w, px, py, rnd.nextInt(1000)).also {
+    internal fun spawn(w: Who, px: Float, py: Float) = Actor(w, px, py, rnd.nextInt(1000)).also {
         it.timer = rnd(0f, 2f); actors += it
     }
 
@@ -328,22 +379,28 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
             if (frenzy > 0f) {
                 frenzy -= dt
                 if (rnd.nextFloat() < dt * 2.2f) nearestThing(r * .6f, 330f, rnd.nextInt(3))?.let { strike(it) }
-            } else puste -= (if (i == 0) 1.05f else DRAIN) * (3.7f + .08f * hard) * dt
+            } else puste -= (if (has(Tech.AUGE)) .86f else 1f) * (if (i == 0) 1.05f else DRAIN) * (4.6f + .2f * hard) * dt
             if (combo > 0) { comboLeft -= dt; if (comboLeft <= 0f) combo = 0 }
             grind(dt)
             weapons(dt)
             events(dt)
             fightBoss(dt)
+            science(dt)
+            grid.update(dt)
+            fires(dt)
+            out.update(dt)
         }
         updateActors(dt)
         chatter(dt)
         updateShots(dt)
 
         if (progress < target && stage < 4 && progress / target >= STAGES[stage]) stageUp()
-        if (progress >= target && bossDone) end(Phase.WON) else if (puste <= 0f) { puste = 0f; end(Phase.LOST) }
+        // Letzte Warnung, bevor abgerechnet wird
+        if (!warned && !ahead && progress > target * .72f) { warned = true; say("ÜBERHOL SIE: " + rival.title.uppercase(), x, y - r * 4f, rival.color, true); fx.sound(Sfx.ALARM, .7f) }
+        if (progress >= target && bossDone) { if (!ahead) lostTo = rival; end(if (ahead) Phase.WON else Phase.LOST) } else if (puste <= 0f) { puste = 0f; end(Phase.LOST) }
     }
 
-    private fun news(n: News, urgent: Boolean = false) {
+    internal fun news(n: News, urgent: Boolean = false) {
         if (headAge < (if (urgent) 1.6f else 5.5f)) return
         headline = Jokes.line(n, newsCount++); headAge = 0f
         fx.sound(Sfx.NEWS, .3f)
@@ -359,13 +416,18 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
         val near = actors.filter { a -> !a.gone && hypot(a.x - x, a.y - y) in r * 1.5f..340f && bubbles.none { it.who === a } }
         val a = near.randomOrNull(rnd) ?: return
         val text = when (a.who) {
-            Who.PERSON -> if (a.frozen > 0f) "…" else if (jurgen == 1) Jokes.jurgen else if (level.region.theme == Theme.ICE) { fx.sound(Sfx.NOOT, .5f, rnd(.8f, 1.3f)); pick(Jokes.penguin) }
+            Who.PERSON -> if (a.frozen > 0f) "…" else if (a.sick > 0f) pick(Jokes.sick) else if (jurgen == 1) Jokes.jurgen else if (level.region.theme == Theme.ICE) { fx.sound(Sfx.NOOT, .5f, rnd(.8f, 1.3f)); pick(Jokes.penguin) }
                 else if (!a.panic) return else pick(Jokes.local[level.region.theme]?.takeIf { rnd.nextFloat() < .6f } ?: Jokes.panic)
             Who.KID -> pick(Jokes.kid)
             Who.GOAT -> if (a.laugh > 0f) return else pick(Jokes.goat)
             Who.SITTER -> pick(Jokes.sitter)
             Who.TRUCK -> pick(Jokes.truck)
             Who.BOSS -> pick(level.boss!!.lines.toList())
+            Who.ZOMBIE -> pick(Jokes.zombie)
+            Who.HOERNCHEN -> pick(Jokes.squirrel)
+            Who.ZHOERNCHEN -> "Gehirnuss!"
+            Who.DAEMON -> pick(Jokes.demon)
+            Who.SCHURKE -> a.film!!.intro
         }
         if (level.region.theme == Theme.MEER) fx.sound(Sfx.BLUBB, .4f, rnd(.8f, 1.3f))
         if (text.contains("Jürgen!")) jurgen = 1 else if (jurgen == 1) jurgen = 2
@@ -431,10 +493,12 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
     }
 
     /** Spaetere Orte haben mehr, aber muffigere Luft. */
-    private fun breathe(v: Float) { puste = min(maxPuste, puste + v * airQuality) }
+    internal fun breathe(v: Float) { puste = min(maxPuste, puste + v * airQuality) }
+
+    internal val force get() = 46f * (1f + .34f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 2.2f else 1f) * (if (has(Tech.ZWILLING)) 1.3f else 1f)
 
     private fun grind(dt: Float) {
-        val dps = 46f * (1f + .34f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 2.2f else 1f) * dt
+        val dps = force * dt
         for (n in things.indices) {
             val th = things[n]
             if (th.alive && abs(th.x - x) < 200f && abs(th.y - y) < 200f && th.dist(x, y) < r) damage(th, dps)
@@ -442,23 +506,126 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
         boss?.let { if (hypot(it.x - x, it.y - y) < r + 34f) hurtBoss(dps * 1.25f) }
     }
 
-    fun damage(th: Thing, amount: Float) {
+    fun damage(th: Thing, amount: Float, by: Side = Side.STURM) {
         if (!th.alive) return
-        th.hp -= amount
+        th.hp -= if (th.kind >= Kind.HOUSE && by == Side.STURM && has(Tech.DUNKEL) && !grid.on(Line.STROM, th.x, th.y)) amount * 1.5f else amount
         th.hurt = .15f
         if (rnd.nextFloat() < .12f) bit(Bit.CHUNK, th.x + rnd(-th.w, th.w) / 2, th.y + th.d / 2, rnd(0f, th.h), wall(th), 3.5f)
-        if (!th.alive) collapse(th)
+        if (!th.alive) collapse(th, by)
     }
 
     private fun wall(th: Thing) = level.region.theme.walls[th.variant % level.region.theme.walls.size]
 
-    private fun collapse(th: Thing) {
+    internal fun kill(by: Side, n: Int) {
+        kills[by.ordinal] += n
+        if (by != Side.STURM) return
+        // Alle paar Dutzend Menschen bleibt Erbgut liegen
+        orbIn += n
+        if (orbIn >= population / 9 && orbs.size < 5) { orbIn = 0; val a = rnd(0f, 6.28f); orbs += Orb((x + cos(a) * 120f).coerceIn(20f, size - 20f), (y + sin(a) * 120f).coerceIn(20f, size - 20f)) }
+    }
+    internal fun addScrap(n: Int) { scrap += n }
+
+    /** Zombie, Eichhoernchen oder beides in einem: vom Sturm erledigt. */
+    internal fun rivalDown(a: Actor) {
+        if (a.gone) return
+        a.gone = true; rivals++
+        val side = if (a.who == Who.HOERNCHEN) Side.HOERNCHEN else Side.ZOMBIES
+        scrap += 1 + if (has(Tech.KOPFGELD)) 2 else 0
+        breathe(if (has(Tech.FILTER) && side == Side.ZOMBIES) 3f else .8f)
+        if (has(Tech.PLATZHIRSCH) && kills[side.ordinal] > 0) { kills[side.ordinal]--; kills[0]++ }
+        repeat(5) { bit(Bit.CHUNK, a.x, a.y, 14f, side.color, 4f) }
+        suck(a.x, a.y, if (side == Side.ZOMBIES && a.who == Who.ZOMBIE) Junk.PERSON else Junk.PLANK, side.color)
+    }
+
+    /** Stromschlag oder Druckwelle: Verursacher bekommt den Menschen gutgeschrieben. */
+    internal fun shocked(a: Actor, by: Side) {
+        when (a.who) {
+            Who.PERSON -> { a.gone = true; kill(by, 1); say("BZZT", a.x, a.y - 30f, YELLOW, false) }
+            Who.ZOMBIE, Who.HOERNCHEN, Who.ZHOERNCHEN -> if (by == Side.STURM) rivalDown(a) else a.gone = true
+            else -> return
+        }
+        repeat(4) { bit(Bit.SPARK, a.x, a.y, 14f, WHITE, 4f) }
+    }
+
+    internal fun ignite(t: Thing, by: Side) { if (t.alive && t.kind >= Kind.HOUSE && t.fire <= 0f) { t.fire = .01f; t.fireBy = by; news(News.FIRE) } }
+    internal fun burnNear(px: Float, py: Float, rad: Float, by: Side) {
+        for (t in things) if (t.alive && t.dist(px, py) < rad && luck() < .4f) ignite(t, by)
+        for (a in actors) if (hypot(a.x - px, a.y - py) < rad * .7f) shocked(a, by)
+    }
+
+    private var fireTick = 0f
+    private fun fires(dt: Float) {
+        fireTick += dt
+        if (fireTick < .4f) return
+        val d = fireTick; fireTick = 0f
+        for (n in things.indices) {
+            val t = things[n]; if (!t.alive || t.fire <= 0f) continue
+            t.fire += d
+            val water = grid.on(Line.WASSER, t.x, t.y)
+            if (water && t.fire > 6f) { t.fire = 0f; repeat(4) { bit(Bit.DUST, t.x, t.y, t.h, WHITE, 14f) }; continue }
+            damage(t, 3.4f * hpMul * d, t.fireBy)
+            if (rnd.nextFloat() < (if (water) .05f else .16f) * d) things.firstOrNull { it.alive && it.kind >= Kind.HOUSE && it.fire <= 0f && it !== t && hypot(it.x - t.x, it.y - t.y) < 135f }?.let { ignite(it, t.fireBy) }
+        }
+    }
+
+    private var tBolt = 8f; private var tHail = 6f; private var tSneeze = 7f; private var tGuest = 14f; private var guest = 0
+    /** Dauerwirkungen aus dem Forschungsbaum. */
+    private fun science(dt: Float) {
+        for (o in orbs) { o.age += dt; if (hypot(o.x - x, o.y - y) < r + 26f && o.age > .4f) { o.age = 99f; dna++; say("+1 ERBGUT", o.x, o.y - 30f, 0xFF7CF0C0.toInt(), false); fx.sound(Sfx.DNA, .7f) } }
+        orbs.removeAll { it.age > 26f }
+        if (has(Tech.GEWITTER)) { tBolt -= dt; if (tBolt <= 0f) { tBolt = 8f; nearestThing(r, 420f, 0)?.let { strike(it) } } }
+        if (has(Tech.HAGEL)) { tHail -= dt; if (tHail <= 0f) { tHail = 6f
+            rings += Ring(x, y, 230f); fx.sound(Sfx.SMALL, .6f, 1.6f)
+            actors.filter { it.who in RIVALS && hypot(it.x - x, it.y - y) < 230f }.take(6).forEach { rivalDown(it) } } }
+        if (has(Tech.NIESEN)) { tSneeze -= dt; if (tSneeze <= 0f) { tSneeze = 7f
+            val rad = r + 85f; rings += Ring(x, y, rad); blast(x, y, rad, 22f * hpMul); say("HAAATSCHI!", x, y - r * 3f, 0xFFB6E36A.toInt(), true); fx.sound(Sfx.COUGH, 1f, .6f)
+            for (a in actors) if (a.who == Who.PERSON && !a.gone && hypot(a.x - x, a.y - y) < rad) grab(a) } }
+        tGuest -= dt
+        if (tGuest <= 0f) { tGuest = 30f; val g = tech.mapNotNull { it.genre }; if (g.isNotEmpty()) { val q = g[guest++ % g.size]; tGuest = max(9f, 30f / g.size); say("GASTAUFTRITT: " + q.title.uppercase(), x, y - r * 3.6f, 0xFF9FE8FF.toInt(), false); cameo(q) } }
+        if (has(Tech.STRUDEL)) for (h in grid.hazards) if (h.line == Line.WASSER) for (a in actors) if (a.who == Who.PERSON && !a.gone && hypot(a.x - h.x, a.y - h.y) < h.r && rnd.nextFloat() < dt * .35f) grab(a)
+    }
+
+    /** Einen Menschen holen. */
+    private fun grab(a: Actor) {
+        if (a.gone) return
+        a.gone = true; taken++; kill(Side.STURM, 1)
+        if (taken % 7 == 0) fx.sound(Sfx.BURP, .7f, rnd(.8f, 1.2f))
+        if (event == Event.GIANT) breathe(3f)
+        scrap += if (a.frozen > 0f) 2 else 1
+        if (a.sick > 0f) { if (has(Tech.SCHNUPFEN)) breathe(2f) else if (frenzy <= 0f) { puste -= .8f; say("SCHNIEF", x, y - r * 3f, Side.SEUCHE.color, false) } }
+        breathe(if (has(Tech.PANDEMIE)) 1.2f else .6f)
+        suck(a.x, a.y, Junk.PERSON, shirt(a.variant))
+    }
+
+    /** Was ein uebergelaufener Filmschurke fuer dich tut. */
+    internal fun cameo(g: Genre) {
+        when (g) {
+            Genre.HAI -> repeat(4) { k -> nearestThing(r, 480f, k)?.let { th -> shots += Projectile(Shot.SHARK, x, y).also { it.target = th; it.z = r * 2.2f; it.flight = 6f } } }
+            Genre.TIER -> repeat(3) { k -> nearestThing(r, 460f, k)?.let { lob(Shot.KUH, it.x, it.y, .9f + k * .15f) } }
+            Genre.INSEKT -> { for (a in actors) if (a.who == Who.PERSON && a.sick > 0f && hypot(a.x - x, a.y - y) < 420f) grab(a); for (t in things) if (t.sick && t.alive && t.dist(x, y) < 260f) { val n = min(3, t.people); t.people -= n; kill(Side.STURM, n); t.sick = false } }
+            Genre.WUCHERUNG -> { rings += Ring(x, y, r + 100f); blast(x, y, r + 100f, 30f * hpMul); repeat(18) { bit(Bit.SPLASH, x + rnd(-90f, 90f), y + rnd(-70f, 70f), 10f, 0xFFE8455A.toInt(), 7f) } }
+            Genre.ALIEN -> repeat(3) { k -> nearestThing(r * .5f, 460f, k)?.let { strike(it) } }
+            Genre.UNTOTE -> for (a in actors) if ((a.who == Who.ZOMBIE || a.who == Who.ZHOERNCHEN) && hypot(a.x - x, a.y - y) < 420f) rivalDown(a)
+            Genre.DAEMON -> repeat(6) { k -> val a = k * 1.047f; lob(Shot.GOAT, x + cos(a) * 170f, y + sin(a) * 170f, .8f + k * .08f) }
+            Genre.SCHLITZER -> repeat(4) { k -> val a = k * 1.571f + rnd(0f, 1f); shots += Projectile(Shot.TIRE, x + cos(a) * r, y + sin(a) * r).also { it.vx = cos(a) * 290f; it.vy = sin(a) * 290f; it.flight = 3.2f; it.hits = 6 } }
+            Genre.DING -> repeat(3) { k -> nearestThing(r, 460f, k)?.let { lob(Shot.DIXI, it.x, it.y, .9f + k * .12f) } }
+            Genre.KOLOSS -> nearestThing(r, 420f, 1)?.let { rings += Ring(it.x, it.y, 130f); blast(it.x, it.y, 130f, 70f * hpMul); shake = max(shake, 9f); fx.sound(Sfx.BOOM, .7f, .7f) }
+            Genre.NACHT -> repeat(3) { k -> nearestThing(r, 460f, k)?.let { lob(Shot.OMA, it.x, it.y + it.d / 2 + 10f, .9f) } }
+            Genre.FORSCHER -> puste = min(maxPuste, puste + maxPuste * .3f)
+        }
+    }
+    private val RIVALS = setOf(Who.ZOMBIE, Who.HOERNCHEN, Who.ZHOERNCHEN)
+
+    private fun collapse(th: Thing, by: Side) {
         val near = hypot(th.x - x, th.y - y) < 420f
-        if (th.kind != Kind.BENCH) { broken += th.kind.value; chain(th) }
-        scrap += th.kind.value * if (event == Event.SALE) 2 else 1
-        if (event == Event.SALE) fx.sound(Sfx.KACHING, .4f, rnd(.9f, 1.3f))
-        count[th.kind.ordinal]++
-        breathe(when (th.kind) {
+        val mine = by == Side.STURM
+        th.fire = 0f
+        if (mine) { if (th.kind != Kind.BENCH) chain(th) }
+        if (mine) scrap += th.kind.value * if (event == Event.SALE) 2 else 1
+        if (mine && event == Event.SALE) fx.sound(Sfx.KACHING, .4f, rnd(.9f, 1.3f))
+        if (mine) count[th.kind.ordinal]++
+        if (mine) breathe(when (th.kind) {
+            Kind.MAST, Kind.HYDRANT, Kind.GASKASTEN -> .8f; Kind.KRAFTWERK, Kind.WASSERTURM, Kind.GASTANK -> 8f
             Kind.BENCH -> .2f; Kind.TREE -> .5f; Kind.CAR -> 1.4f; Kind.HOUSE -> 3.4f
             Kind.BLOCK -> 6.5f; Kind.TOWER -> 11f; Kind.LANDMARK -> 28f
         })
@@ -466,7 +633,7 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
         when (th.kind) {
             Kind.TREE -> suck(th.x, th.y, Junk.TREE, 0xFF5E8C3A.toInt())
             Kind.CAR -> { suck(th.x, th.y, Junk.CAR, carColor(th.variant)); news(News.CAR); fx.sound(if (th.variant % 4 == 0) Sfx.ALARM else Sfx.HONK, .4f, rnd(.75f, 1.35f)) }
-            Kind.BENCH -> suck(th.x, th.y, Junk.PLANK, 0xFF8A5A3A.toInt())
+            Kind.BENCH, Kind.MAST, Kind.HYDRANT, Kind.GASKASTEN, Kind.KRAFTWERK, Kind.WASSERTURM, Kind.GASTANK -> suck(th.x, th.y, Junk.PLANK, 0xFF8A5A3A.toInt())
             else -> { news(if (th.kind == Kind.LANDMARK) News.LANDMARK else News.HOUSE, th.kind == Kind.LANDMARK)
                 if (th.variant % 9 == 1) fx.sound(Sfx.DUCK, .6f, rnd(.8f, 1.3f)) else if (th.variant % 11 == 2) fx.sound(Sfx.BELL, .5f, rnd(.8f, 1.2f))
                 suck(th.x - 14f, th.y, Junk.entries[Junk.SOFA.ordinal + th.variant % 4], WHITE)
@@ -479,20 +646,23 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
         }
         // Das Haus ist weg, die Sitzung nicht
         if ((th.kind == Kind.HOUSE || th.kind == Kind.BLOCK) && th.variant % 7 == 0) {
+            if (th.people > 0) th.people--
             val s = spawn(Who.SITTER, th.x, th.y + 6f)
             bubbles += Bubble(s, Jokes.sitter[th.variant % Jokes.sitter.size]); news(News.SITTER, true)
             fx.sound(Sfx.FLUSH, .6f)
         }
         if (big) {
             marks += Mark(th.x, th.y, th.w, th.d, wall(th), false)
-            repeat(if (th.kind == Kind.HOUSE) 1 else 2) {
-                if (actors.count { a -> a.who == Who.PERSON } < MAX_PEOPLE) spawn(Who.PERSON, th.x + rnd(-20f, 20f), th.y + th.d / 2 + 6f).panic = true
+            repeat(if (mine && has(Tech.TUEREN)) 0 else if (th.kind == Kind.HOUSE) 1 else 2) {
+                if (th.people > 0 && persons < MAX_PEOPLE) { th.people--; spawn(Who.PERSON, th.x + rnd(-20f, 20f), th.y + th.d / 2 + 6f).also { it.panic = true; if (th.sick) it.sick = .01f } }
             }
+            if (th.people > 0) { kill(by, th.people); th.people = 0 }
         }
         if (near) {
             fx.sound(if (big) Sfx.CRUNCH else Sfx.SMALL, if (big) .8f else .45f)
             if (th.kind >= Kind.BLOCK) { shake = max(shake, if (th.kind == Kind.LANDMARK) 12f else 4f); fx.buzz(if (th.kind == Kind.LANDMARK) 120 else 25) }
         }
+        if (th.kind != Kind.TREE && th.kind != Kind.CAR && th.kind != Kind.BENCH) grid.broke(th, by)
         if (th.kind == Kind.LANDMARK) { say("WAHRZEICHEN WEG!", th.x, th.y - 60f, YELLOW, true); slow = .45f; kick = 1f; flash = .8f }
     }
 
@@ -526,24 +696,24 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
                 val p = if (it % 2 == 0) nearestPerson(0f, 500f) else null
                 val a = if (p != null) atan2(p.y - y, p.x - x) else rnd(0f, 6.28f)
                 shots += Projectile(Shot.TIRE, x + cos(a) * r, y + sin(a) * r).also { s ->
-                    s.vx = cos(a) * 290f; s.vy = sin(a) * 290f; s.flight = 3.2f; s.hits = 3 + lr
+                    s.vx = cos(a) * 290f; s.vy = sin(a) * 290f; s.flight = 3.2f; s.hits = 3 + lr + if (has(Tech.M_REIFEN)) 4 else 0
                 }
             }
             fx.sound(Sfx.TIRE)
         }
-        if (ready(Up.HAIE, dt, 5f - .3f * lh)) repeat(1 + lh / 3) {
+        if (ready(Up.HAIE, dt, 5f - .3f * lh)) repeat(1 + lh / 3 + if (has(Tech.M_HAIE)) 1 else 0) {
             nearestThing(r + 5f, 480f, it)?.let { th ->
                 shots += Projectile(Shot.SHARK, x, y).also { s -> s.target = th; s.z = r * 2.2f; s.flight = 6f }
             }
         }
         if (ready(Up.TINTE, dt, 8.6f - .5f * lt)) nearestThing(r, 460f, 0)?.let { lob(Shot.SQUID, it.x, it.y + it.d / 2 + 8f, .8f) }
-        if (ready(Up.DIXI, dt, 6.4f - .36f * ld)) nearestThing(r, 460f, 1)?.let { lob(Shot.DIXI, it.x, it.y, 1f) }
+        if (ready(Up.DIXI, dt, 6.4f - .36f * ld)) repeat(if (has(Tech.M_DIXI)) 2 else 1) { n -> nearestThing(r, 460f, n + 1)?.let { lob(Shot.DIXI, it.x, it.y, 1f + n * .15f) } }
         val lo = up(Up.OMAS); val lc = up(Up.KUEHE); val lb = up(Up.TUBA)
-        if (ready(Up.OMAS, dt, 7.4f - .4f * lo)) repeat(1 + lo / 4) { n -> nearestThing(r, 460f, n + 1)?.let { lob(Shot.OMA, it.x, it.y + it.d / 2 + 10f, .9f); fx.sound(Sfx.OMA, .6f, rnd(.85f, 1.2f)) } }
+        if (ready(Up.OMAS, dt, 7.4f - .4f * lo)) repeat(1 + lo / 4 + if (has(Tech.M_OMAS)) 1 else 0) { n -> nearestThing(r, 460f, n + 1)?.let { lob(Shot.OMA, it.x, it.y + it.d / 2 + 10f, .9f); fx.sound(Sfx.OMA, .6f, rnd(.85f, 1.2f)) } }
         if (ready(Up.KUEHE, dt, 7f - .38f * lc)) nearestThing(r, 480f, 2)?.let { lob(Shot.KUH, it.x, it.y, 1.15f); fx.sound(Sfx.MOO, .7f, rnd(.85f, 1.2f)) }
         if (ready(Up.TUBA, dt, 5.6f - .3f * lb)) {
-            val rad = r + 70f + 9f * lb
-            rings += Ring(x, y, rad); blast(x, y, rad, 14f + 9f * lb)
+            val rad = r + 70f + 9f * lb + if (has(Tech.M_TUBA)) 40f else 0f
+            rings += Ring(x, y, rad); blast(x, y, rad, (14f + 9f * lb) * if (has(Tech.M_TUBA)) 1.4f else 1f)
             say(if (++uff % 2 == 1) "UFF!" else "TA!", x, y - r * 2f, YELLOW, false)
             fx.sound(Sfx.TUBA, .7f, if (uff % 2 == 1) 1f else 1.33f); shake = max(shake, 3f)
         }
@@ -563,6 +733,15 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
             Event.DISCO -> fx.sound(Sfx.DISCO, .9f)
             Event.GIANT -> fx.sound(Sfx.SLIDE)
             Event.FART -> puff = 0f
+            Event.FULLMOON -> fx.sound(Sfx.DEMON, .7f, .8f)
+            Event.VACCINE -> { out.vaccinate(); fx.sound(Sfx.BELL) }
+            Event.SERVICE -> { grid.repair(); fx.sound(Sfx.HONK, .7f, .8f) }
+            Event.NUTS -> { out.pack(5 + i / 10); fx.sound(Sfx.SQUIRREL) }
+            Event.GRAVES -> { val a = rnd(0f, 6.28f); out.rise((x + cos(a) * 240f).coerceIn(30f, size - 30f), (y + sin(a) * 240f).coerceIn(30f, size - 30f), 5 + i / 12); fx.sound(Sfx.ZOMBIE) }
+            Event.SHORT -> grid.target(Line.STROM, x, y)?.let { damage(it, 999f * hpMul, Side.STURM) }
+            Event.CINEMA -> { out.premiere(Film.entries[rnd.nextInt(Film.entries.size)]); fx.sound(Sfx.TAPE) }
+            Event.PAPER -> { for (t in things.filter { it.alive && it.people > 4 && it.dist(x, y) < 520f }.shuffled(rnd).take(14)) if (persons < MAX_PEOPLE) { t.people--; spawn(Who.PERSON, t.x, t.y + t.d / 2 + 8f) }; fx.sound(Sfx.CROWD) }
+            Event.BEER -> fx.sound(Sfx.BURP)
         }
         if (e == Event.COWS) fx.sound(Sfx.MOO2)
     }
@@ -583,7 +762,7 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
         eventIn -= dt
         if (eventIn > 0f || frenzy > 0f) return
         eventIn = rnd(15f, 24f)
-        incident(Event.entries.filter { it != lastEvent }.random(rnd))
+        incident(Event.entries.filter { it != lastEvent && (it.needs == null || out.active(it.needs)) }.random(rnd))
     }
 
     // ---------------------------------------------------------------- Endgegner
@@ -668,8 +847,10 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
         return best
     }
 
-    private fun blast(px: Float, py: Float, rad: Float, dmg: Float) {
-        for (n in things.indices) { val th = things[n]; if (th.alive && th.dist(px, py) < rad) damage(th, dmg) }
+    internal fun blast(px: Float, py: Float, rad: Float, dmg: Float, by: Side = Side.STURM) {
+        for (n in things.indices) { val th = things[n]; if (th.alive && th.dist(px, py) < rad) damage(th, dmg, by) }
+        if (by != Side.STURM) return
+        for (n in actors.indices) { val a = actors[n]; if (a.who in RIVALS && hypot(a.x - px, a.y - py) < rad) rivalDown(a) else if (a.who == Who.SCHURKE && !a.gone && hypot(a.x - px, a.y - py) < rad + 14f) a.hp -= dmg * .35f }
         for (a in actors) if (a.who == Who.TRUCK && !a.gone && hypot(a.x - px, a.y - py) < rad) hitTruck(a, dmg)
         boss?.let { if (hypot(it.x - px, it.y - py) < rad + 30f) hurtBoss(dmg) }
     }
@@ -690,14 +871,14 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
     /** Ein Kind landet: Menschen erstarren, Ziegen finden es grossartig. */
     private fun shock(px: Float, py: Float) {
         val l = up(Up.KINDER)
-        val rad = 95f + 14f * l
+        val rad = (95f + 14f * l) * if (has(Tech.M_KINDER)) 1.25f else 1f; val ice = (3f + .4f * l) * if (has(Tech.M_KINDER)) 1.4f else 1f
         rings += Ring(px, py, rad)
         var goats = 0
         for (a in actors) {
             if (a.gone || hypot(a.x - px, a.y - py) > (if (a.who == Who.GOAT) rad * 2.2f else rad)) continue
             when (a.who) {
-                Who.PERSON -> { if (a.frozen <= 0f) peopleShocked++; a.frozen = 3f + .4f * l }
-                Who.TRUCK -> a.frozen = 3f + .4f * l
+                Who.PERSON -> { if (a.frozen <= 0f) peopleShocked++; a.frozen = ice }
+                Who.TRUCK, Who.ZOMBIE, Who.HOERNCHEN, Who.ZHOERNCHEN, Who.DAEMON, Who.SCHURKE -> a.frozen = ice
                 Who.GOAT -> if (a.laugh <= 0f) {
                     a.laugh = 2.4f; goats++
                     breathe(4f + .4f * l)
@@ -715,7 +896,7 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
 
     private fun popBrain(a: Actor) {
         a.gone = true
-        brains++
+        brains++; kill(Side.STURM, 1)
         news(News.BRAIN)
         scrap += if (a.frozen > 0f) 6 else 3
         breathe(1.2f)
@@ -745,19 +926,12 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
             a.timer -= dt
             when (a.who) {
                 Who.PERSON -> {
-                    if (started && d < r * .75f) {
-                        a.gone = true
-                        taken++
-                        if (taken % 7 == 0) fx.sound(Sfx.BURP, .7f, rnd(.8f, 1.2f))
-                        if (event == Event.GIANT) breathe(3f)
-                        scrap += if (still) 2 else 1
-                        breathe(.6f)
-                        suck(a.x, a.y, Junk.PERSON, shirt(a.variant))
-                        continue
-                    }
+                    a.wet -= dt
+                    if (started && d < r * if (has(Tech.SOG)) 1.05f else .75f) { grab(a); continue }
+                    if (event == Event.BEER && !still && d < 520f) { a.vx = -dx / d * 74f; a.vy = -dy / d * 74f; a.x += a.vx * dt; a.y += a.vy * dt; continue }
                     a.panic = started && d < r + 150f
                     if (still || event == Event.DISCO) { a.vx = 0f; a.vy = 0f }
-                    else if (a.panic) { a.vx = dx / d * 88f; a.vy = dy / d * 88f }
+                    else if (a.panic) { val v = (if (has(Tech.SCHWINDEL)) 66f else 88f) * (if (a.wet > 0f) .55f else 1f); a.vx = dx / d * v; a.vy = dy / d * v }
                     else if (a.timer <= 0f) stroll(a, 26f)
                 }
                 Who.KID -> {
@@ -775,13 +949,14 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
                 // Bleibt sitzen, bis der Sturm noch einmal vorbeikommt
                 Who.SITTER -> if (started && a.timer < -.8f && d < r * .8f) {
                     a.gone = true
-                    sitters++; scrap += 10; breathe(3f)
+                    sitters++; scrap += 10; breathe(3f); kill(Side.STURM, 1)
                     suck(a.x, a.y, Junk.SITTER, WHITE)
                     say("FRECHHEIT!", a.x, a.y - 30f, WHITE, false)
                     fx.sound(Sfx.FLUSH, .8f, 1.2f)
                     continue
                 }
-                Who.BOSS -> {}
+                Who.BOSS, Who.DAEMON, Who.SCHURKE -> {}
+                Who.ZOMBIE, Who.HOERNCHEN, Who.ZHOERNCHEN -> { a.wet -= dt; if (started && d < r * .85f) { rivalDown(a); continue } }
                 Who.GOAT -> if (a.laugh > 0f) { a.vx = 0f; a.vy = 0f } else if (a.timer <= 0f) stroll(a, 14f)
                 Who.TRUCK -> {
                     val off = still || a.inked > 0f
@@ -828,6 +1003,8 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
                     for (a in actors) if (!a.gone) {
                         val d = hypot(a.x - s.x, a.y - s.y)
                         if (a.who == Who.PERSON && d < 20f) { popBrain(a); s.hits-- }
+                        else if (a.who in RIVALS && d < 20f) { rivalDown(a); say(if (a.who == Who.HOERNCHEN) "QUIEK" else "PLOPP (LEER)", a.x, a.y - 30f, WHITE, false); fx.sound(Sfx.BRAIN, .5f, 1.3f) }
+                        else if (a.who == Who.SCHURKE && d < 34f) { a.hp -= 10f + 5f * up(Up.REIFEN); s.vx = -s.vx; s.vy = -s.vy; s.hits-- }
                         else if (a.who == Who.BOSS && d < 44f) { hurtBoss(24f + 10f * up(Up.REIFEN)); s.vx = -s.vx; s.vy = -s.vy; s.hits-- }
                         else if (a.who == Who.TRUCK && d < 26f) { hitTruck(a, 20f + 8f * up(Up.REIFEN)); s.vx = -s.vx; s.vy = -s.vy; s.hits-- }
                     }
@@ -870,7 +1047,7 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
                         for (a in actors) if (a.who == Who.TRUCK && hypot(a.x - s.x, a.y - s.y) < 170f) a.inked = 3f
                         if (s.hits % 2 == 0 && hypot(s.x - x, s.y - y) < 400f) fx.sound(Sfx.SQUID, .5f)
                     }
-                    if (s.age > 3.6f) s.gone = true
+                    if (s.age > if (has(Tech.M_TINTE)) 4.8f else 3.6f) s.gone = true
                 } else if (s.type == Shot.OMA) {
                     if (s.age > 9f) s.gone = true else shark(s, dt)
                 } else if (s.type == Shot.KUH) { if (s.age > 2.4f) s.gone = true }
@@ -898,7 +1075,7 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
             Shot.OMA -> { s.flight = 99f; repeat(3) { bit(Bit.DUST, s.x, s.y, 4f, 0xFFE9DEC9.toInt(), rnd(10f, 16f)) } }
             Shot.KUH -> {
                 val l = up(Up.KUEHE)
-                blast(s.x, s.y, 64f + 5f * l, 40f + 22f * l)
+                blast(s.x, s.y, (64f + 5f * l) * if (has(Tech.M_KUEHE)) 1.33f else 1f, 40f + 22f * l)
                 repeat(6) { bit(Bit.DUST, s.x, s.y, 4f, 0xFFE9DEC9.toInt(), rnd(12f, 24f)) }
                 say("MUH.", s.x, s.y - 34f, WHITE, false)
                 fx.sound(Sfx.MOO2, .7f, rnd(.8f, 1.2f)); shake = max(shake, 5f)
@@ -970,7 +1147,7 @@ class Sim(val level: Level, bought: IntArray, private val fx: Fx, seed: Int = le
         o.type = t; o.ang = rnd(0f, 6.28f); o.h = rnd(.15f, 1f); o.life = rnd(3f, 6f); o.color = c; o.spin = rnd(0f, 360f)
     }
 
-    private fun bit(t: Bit, px: Float, py: Float, pz: Float, c: Int, s: Float) {
+    internal fun bit(t: Bit, px: Float, py: Float, pz: Float, c: Int, s: Float) {
         val p = particles[pi++ % particles.size]
         p.type = t; p.x = px; p.y = py; p.z = pz; p.color = c; p.size = s
         val a = rnd(0f, 6.28f); val v = if (t == Bit.DUST) rnd(10f, 40f) else rnd(30f, 150f)

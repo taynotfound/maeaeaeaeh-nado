@@ -28,7 +28,9 @@ abstract class BotTest {
                 Wish.RAGE -> null
             }?.minByOrNull { hypot(it.first - sim.x, it.second - sim.y) }?.takeIf { hypot(it.first - sim.x, it.second - sim.y) < 420f }
             val b = sim.boss
-            val dx = (b?.x ?: hunt?.first ?: g.x) - sim.x; val dy = (b?.y ?: hunt?.second ?: g.y) - sim.y; val d = hypot(dx, dy)
+            // Erbgut und Stargaeste nimmt auch der Bot mit, wenn sie nah sind
+            val near = sim.orbs.firstOrNull { hypot(it.x - sim.x, it.y - sim.y) < 160f }?.let { it.x to it.y } ?: sim.actors.firstOrNull { (it.who == Who.SCHURKE || it.who == Who.DAEMON) && hypot(it.x - sim.x, it.y - sim.y) < 300f }?.let { it.x to it.y }
+            val dx = (b?.x ?: hunt?.first ?: near?.first ?: g.x) - sim.x; val dy = (b?.y ?: hunt?.second ?: near?.second ?: g.y) - sim.y; val d = hypot(dx, dy)
             val dream = (frame / 30) % 10 < lazy * 10
             if (d > 12f && !dream) { sim.jx = dx / d; sim.jy = dy / d } else { sim.jx = 0f; sim.jy = 0.0001f }
             sim.update(1 / 60f)
@@ -44,14 +46,21 @@ abstract class BotTest {
         var tries = 0
         var n = 0
         var clock = 0f
+        var dna = 0; val tech = HashSet<Tech>(); val films = HashSet<Film>()
         while (n < World.levels.size && tries < 170) {
-            val s = play(Sim(World.levels[n], lv, Mute, n * 977 + 13 + tries), lazy)
+            val s = play(Sim(World.levels[n], lv, Mute, n * 977 + 13 + tries, tech, films), lazy)
             tries++
             clock += s.time
             val won = s.phase == Phase.WON
             coins += if (won) s.scrap else s.scrap / 2
-            println("lazy=$lazy L$n k=${s.bestCombo} m=${s.frenzies} ${World.levels[n].city.name} ${s.phase} t=${s.time.toInt()}s puste=${s.puste.toInt()}/${s.maxPuste.toInt()} prog=${(s.progress * 100).toInt()}/${(s.target * 100).toInt()} scrap=${s.scrap} lv=${lv.joinToString("")}")
+            films += s.out.caught; dna += s.dna + if (won) 6 + n / 12 else 0
+            println("lazy=$lazy L$n k=${s.kills.joinToString("/")} v${s.population} lost=${s.lostTo} dna=$dna tech=${tech.size} film=${films.size} boom=${s.grid.booms} riv=${s.rivals} ${World.levels[n].city.name} ${s.phase} t=${s.time.toInt()}s puste=${s.puste.toInt()}/${s.maxPuste.toInt()} prog=${(s.progress * 100).toInt()}/${(s.target * 100).toInt()} scrap=${s.scrap} lv=${lv.joinToString("")}")
             if (won) n++ else losses++
+            while (true) {
+                val k = Tech.entries.filter { it !in tech && it.parent.let { p -> p == null || p in tech } && (it.genre == null || films.any { f -> f.genre == it.genre }) && (it.up == null || lv[it.up.ordinal] > 0) }.minByOrNull { it.cost } ?: break
+                if (k.cost > dna) break
+                dna -= k.cost; tech += k
+            }
             while (true) {
                 val u = Up.entries.filter { lv[it.ordinal] < Up.MAX }.minByOrNull { it.cost(lv[it.ordinal]) } ?: break
                 val c = u.cost(lv[u.ordinal])
@@ -59,7 +68,7 @@ abstract class BotTest {
                 coins -= c; lv[u.ordinal]++
             }
         }
-        println("== lazy=$lazy: $n Orte, $losses Niederlagen, ${(clock / 60).toInt()} min, Rest $coins, lv=${lv.joinToString("")}")
+        println("== lazy=$lazy: $n Orte, $losses Niederlagen, ${(clock / 60).toInt()} min, Rest $coins, Technik ${tech.size}, Filme ${films.size}, Erbgut $dna, lv=${lv.joinToString("")}")
         assertEquals("Kampagne nicht schaffbar", World.levels.size, n)
         return losses
     }
@@ -73,11 +82,77 @@ class LazyCampaignTest : BotTest() {
     @Test fun traeumerSchafftKampagneMitNiederlagen() = assertTrue(campaign(.4f) >= 3)
 }
 
+/** Leitungen, Rivalen, Forschung: jede Regel einzeln. */
+class OutbreakTest : BotTest() {
+    private fun sim(level: Int = 0, vararg k: Tech) = Sim(World.levels[level], IntArray(Up.entries.size), Mute, 7, k.toSet()).also { it.jx = .001f }
+    private fun Sim.run(sec: Float) = repeat((sec * 60).toInt()) { puste = maxPuste; offer?.let { choose(it[0]) }; update(1 / 60f) }
+
+    @Test fun mastWegMachtAllesDahinterDunkel() {
+        val s = sim(); s.run(.1f)
+        val list = s.grid.nodes[Line.STROM.ordinal].filterNotNull(); assertTrue(list.all { it.on })
+        val hub = list.first { q -> q.parent >= 0 && list.any { it.parent == q.cell } }; val child = list.first { it.parent == hub.cell }
+        s.damage(hub.thing, 9999f)
+        assertTrue(!hub.on && !child.on); assertTrue(list.first { it.parent < 0 }.on)
+        assertTrue(s.grid.hazards.any { it.line == Line.STROM })
+    }
+    @Test fun ohneKraftwerkFaelltDasWasserAus() {
+        val s = sim(); s.run(.1f); s.damage(s.grid.plants[0]!!, 9999f)
+        assertEquals(0f, s.grid.share(Line.STROM), 0f); assertTrue(s.grid.share(Line.WASSER) > 0f)
+        s.run(9f); assertTrue(s.grid.dry); assertEquals(0f, s.grid.share(Line.WASSER), 0f)
+    }
+    @Test fun gasUndFunkeExplodieren() {
+        val s = sim(); s.run(.1f); s.grid.leak(Line.GAS, 300f, 300f, Side.STURM, 1f); s.run(2f); assertEquals(0, s.grid.booms)
+        s.grid.leak(Line.STROM, 310f, 300f, Side.STURM, 1f); s.run(1f); assertTrue(s.grid.booms > 0)
+    }
+    @Test fun feuerGehtNurMitWasserAus() {
+        fun burn(dry: Boolean): Boolean { val s = sim(); s.run(.1f); if (dry) s.damage(s.grid.plants[1]!!, 9999f); val t = s.things.first { it.kind == Kind.BLOCK || it.kind == Kind.TOWER || it.kind == Kind.HOUSE }; s.ignite(t, Side.ZIEGE); assertTrue(t.fire > 0f); s.run(6.8f); return t.fire > 0f || !t.alive }
+        assertTrue(!burn(false)); assertTrue(burn(true))
+    }
+    @Test fun stoerdienstFlickt() { val s = sim(); s.run(.1f); val q = s.grid.nodes[0].filterNotNull().first { it.parent >= 0 }; s.damage(q.thing, 9999f); assertTrue(!q.on); assertTrue(s.grid.repair() > 0); assertTrue(q.on) }
+    @Test fun zombieBeisstEichhoernchen() {
+        val s = sim(4); s.run(.1f); val h = s.spawn(Who.HOERNCHEN, 60f, 60f); s.spawn(Who.ZOMBIE, 62f, 60f); s.out.turn(h); s.run(.05f)
+        assertTrue(s.actors.any { it.who == Who.ZHOERNCHEN })
+    }
+    @Test fun sturmFrisstZombiesUndEichhoernchen() {
+        val s = sim(4); s.run(.1f); val a = s.spawn(Who.ZOMBIE, s.x, s.y); val b = s.spawn(Who.HOERNCHEN, s.x, s.y); val n = s.rivals; s.run(.1f)
+        assertTrue(a.gone && b.gone); assertTrue(s.rivals >= n + 2)
+    }
+    @Test fun niemandWirdDoppeltGezaehlt() {
+        for (l in listOf(0, 7, 30)) { val s = play(Sim(World.levels[l], IntArray(Up.entries.size) { 3 }, Mute, 5), .1f)
+            val left = s.things.filter { it.alive }.sumOf { it.people } + s.persons + s.actors.count { it.who == Who.SITTER && !it.gone }
+            assertEquals("Ort $l", s.population, s.kills.sum() + left) }
+    }
+    @Test fun jederSchurkeTutWasUndLaesstSichFangen() {
+        for (f in Film.entries) {
+            val s = sim(20); s.run(.1f); s.out.premiere(f); s.x = 40f; s.y = 40f
+            val a = s.actors.last { it.film == f }; val before = s.kills[f.genre.side.ordinal]; val broken = s.things.count { !it.alive }
+            repeat(60 * 25) { s.puste = s.maxPuste; s.x = 40f; s.y = 40f; s.update(1 / 60f) }
+            assertTrue("$f untaetig", s.kills[f.genre.side.ordinal] > before || s.things.count { !it.alive } > broken)
+            a.x = s.x; a.y = s.y; a.hp = .1f; s.run(.1f); assertTrue("$f nicht gefangen", f in s.out.caught); assertTrue(s.dna >= 6)
+        }
+    }
+    @Test fun rivaleVornHeisstVerloren() {
+        val s = sim(9); s.run(.1f); s.kill(Side.ZOMBIES, (s.population * s.target).toInt() + 1); s.run(.05f)
+        assertEquals(Phase.LOST, s.phase); assertEquals(Side.ZOMBIES, s.lostTo)
+    }
+    @Test fun jederFilmHatEinenOrtUndJedeGattungEinenFilm() {
+        assertEquals(20, Film.entries.size); assertTrue(Genre.entries.all { g -> Film.entries.any { it.genre == g } && Tech.entries.any { it.genre == g } })
+        val met = World.levels.flatMap { Film.at(it.index) }.toSet(); assertEquals(20, met.size)
+        for (r in 0 until 22) assertTrue("Region $r", Film.entries.any { r in it.regions } || r == 21)
+    }
+    @Test fun forschungsbaumIstVollstaendigErreichbar() {
+        val got = HashSet<Tech>(); var n = -1
+        while (n != got.size) { n = got.size; Tech.entries.filter { it.parent == null || it.parent in got }.forEach { got += it } }
+        assertEquals(Tech.entries.size, got.size); assertTrue(Tech.entries.groupBy { Triple(it.branch, it.col, it.row) }.all { it.value.size == 1 })
+        println("== Forschung gesamt: ${Tech.entries.sumOf { it.cost }} Erbgut")
+    }
+}
+
 class SimTest : BotTest() {
     @Test fun werNichtsTutVerliert() {
         val s = Sim(World.levels[0], IntArray(Up.entries.size), Mute)
         s.jx = 1f; repeat(60) { s.update(1 / 60f) }
-        s.jx = 0f; repeat(60 * 90) { s.update(1 / 60f) }
+        s.jx = 0f; repeat(60 * 90) { s.offer?.let { o -> s.choose(o[0]) }; s.update(1 / 60f) }
         assertEquals(Phase.LOST, s.phase)
     }
 

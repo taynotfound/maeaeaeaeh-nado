@@ -32,6 +32,7 @@ import kotlin.math.min
 class MainActivity : Activity() {
     private lateinit var view: GameView
     private lateinit var audio: Audio
+    private lateinit var update: SelfUpdate
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,7 +40,8 @@ class MainActivity : Activity() {
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         val store = Prefs(this)
         audio = Audio(this, store)
-        view = GameView(this, Game(Art(resources.getFont(R.font.barlow_condensed_bold), resources.getFont(R.font.bowlby_one)), store, audio))
+        update = SelfUpdate(this)
+        view = GameView(this, Game(Art(resources.getFont(R.font.barlow_condensed_bold), resources.getFont(R.font.bowlby_one)), store, audio, update))
         setContentView(view)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
     }
@@ -64,9 +66,9 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
 
-    override fun onResume() { super.onResume(); view.resume(); audio.resume() }
+    override fun onResume() { super.onResume(); view.resume(); audio.resume(); update.check() }
     override fun onPause() { view.pause(); audio.pause(); super.onPause() }
-    override fun onDestroy() { audio.release(); super.onDestroy() }
+    override fun onDestroy() { update.release(); audio.release(); super.onDestroy() }
 }
 
 class Prefs(ctx: Context) : Store {
@@ -79,6 +81,11 @@ class Prefs(ctx: Context) : Store {
     override fun setLevel(u: Up, l: Int) = p.edit().putInt("up_${u.name}", l).apply()
     override fun medals(level: Int) = p.getInt("taler_$level", 0)
     override fun setMedals(level: Int, bits: Int) = p.edit().putInt("taler_$level", bits).apply()
+    override var dna: Int get() = p.getInt("erbgut", 0); set(v) = p.edit().putInt("erbgut", v).apply()
+    override fun tech(t: Tech) = p.getBoolean("tech_${t.name}", false)
+    override fun learn(t: Tech) = p.edit().putBoolean("tech_${t.name}", true).apply()
+    override fun film(f: Film) = p.getBoolean("film_${f.name}", false)
+    override fun addFilm(f: Film) = p.edit().putBoolean("film_${f.name}", true).apply()
 }
 
 /** 3D-Buehne unten, gezeichnete Bedienung als durchsichtige Ebene darueber. */
@@ -205,7 +212,9 @@ class Audio(ctx: Context, private val store: Store) : Speaker {
             Sfx.FART2 to R.raw.fart2, Sfx.BURP to R.raw.burp, Sfx.BOING to R.raw.boing, Sfx.HONK to R.raw.honk, Sfx.ALARM to R.raw.alarm, Sfx.DISCO to R.raw.disco,
             Sfx.KACHING to R.raw.kaching, Sfx.BOSS to R.raw.boss, Sfx.BOSS_HIT to R.raw.boss_hit, Sfx.BOSS_DEAD to R.raw.boss_dead, Sfx.DUCK to R.raw.duck, Sfx.NOOT to R.raw.noot,
             Sfx.TROMBONE to R.raw.trombone, Sfx.SLIDE to R.raw.slide, Sfx.CROWD to R.raw.crowd, Sfx.DRUM to R.raw.drum, Sfx.HICCUP to R.raw.hiccup, Sfx.BLUBB to R.raw.blubb,
-            Sfx.SHEEP to R.raw.sheep, Sfx.BELL to R.raw.bell)
+            Sfx.SHEEP to R.raw.sheep, Sfx.BELL to R.raw.bell,
+            Sfx.ZAP to R.raw.zap, Sfx.HISS to R.raw.hiss, Sfx.BOOM to R.raw.boom, Sfx.ZOMBIE to R.raw.zombie, Sfx.SQUIRREL to R.raw.squirrel,
+            Sfx.DEMON to R.raw.demon, Sfx.COUGH to R.raw.cough, Sfx.DNA to R.raw.dna, Sfx.TAPE to R.raw.tape)
         for ((s, r) in res) ids[s.ordinal] = pool.load(ctx, r, 1)
     }
 
