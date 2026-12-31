@@ -846,7 +846,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         art.text(c, g.label, BX, by + 62f, 21f, WHITE, art.sign, Paint.Align.CENTER, 112f, 5f)
         if (g.note.isNotEmpty()) art.text(c, g.note, BX + 48f, by - 54f, 20f, YELLOW, art.sign, Paint.Align.RIGHT, 230f, 5f)
         val show = min(1f, min((s.time - 3.8f) * 4f, (11f - s.time) * 3f))
-        if (show > 0f) { val y = h - bottom - 250f; art.plate(c, 18f, y, 382f, y + 78f, WHITE, INK, 12f); art.para(c, g.how, 34f, y + 32f, 21f, INK, 332f, 24f) }
+        if (show > 0f) { val tall = 30f + 24f * art.para(c, g.how, 34f, -999f, 21f, INK, 332f, 24f); val y = h - bottom - 172f - tall; art.plate(c, 18f, y, 382f, y + tall, WHITE, INK, 12f); art.para(c, g.how, 34f, y + 32f, 21f, INK, 332f, 24f) }
     }
 
     private fun hud(c: Canvas, s: Sim) {
