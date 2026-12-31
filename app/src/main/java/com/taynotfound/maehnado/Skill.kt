@@ -1,0 +1,62 @@
+package com.taynotfound.maehnado
+
+/** Wirkungsarten der DLC-Faehigkeiten. Umgesetzt in Avatar.kt, Craft.kt und Sim.kt. */
+enum class Knack { BISS, TEMPO, KNOPF, WUCHT, ZAEH, RUDEL, BRAND, WELLE, STARRE, SOG, GOLD, SNACK, GIFT, NETZ, SCHIRM, DICK }
+
+/** Jede DLC-Figur lernt ihr eigenes Handwerk: vier Faehigkeiten, je drei Stufen, gekauft mit Schrott. */
+enum class Skill(val hero: Hero, val title: String, val text: String, val knack: Knack) {
+    HORST_1(Hero.ZOMBIE, "Klassentreffen", "Zum Start steigen Kollegen aus dem Boden. Später kommen Nachzügler.", Knack.RUDEL),
+    HORST_2(Hero.ZOMBIE, "Mundgeruch", "Wer ihn riecht, erstarrt. Regelmäßig.", Knack.STARRE),
+    HORST_3(Hero.ZOMBIE, "Drittes Gebiss", "Horst kaut schneller. Mit fremden Zähnen.", Knack.BISS),
+    HORST_4(Hero.ZOMBIE, "Schon tot", "Verbraucht kaum noch Gehirnzucker.", Knack.ZAEH),
+    PHISTO_1(Hero.ZIEGE, "Zündeln", "Häuser in der Nähe fangen von selbst Feuer.", Knack.BRAND),
+    PHISTO_2(Hero.ZIEGE, "Dicker Schädel", "Der Rammstoß ist schneller wieder bereit.", Knack.KNOPF),
+    PHISTO_3(Hero.ZIEGE, "Streichelzoo des Grauens", "Bringt besessene Tiere von zu Hause mit.", Knack.RUDEL),
+    PHISTO_4(Hero.ZIEGE, "Höllisches Meckern", "Regelmäßig wackeln alle Wände ringsum.", Knack.WELLE),
+    NUSS_1(Hero.HOERNCHEN, "Sprungfedern", "Schneller laufen, schneller von Baum zu Baum.", Knack.TEMPO),
+    NUSS_2(Hero.HOERNCHEN, "Walnuss-Kaliber", "Die Nuss-Salve kommt öfter und trifft härter.", Knack.WUCHT),
+    NUSS_3(Hero.HOERNCHEN, "Kabelsnack", "Nagt nebenbei Strommasten in der Nähe um.", Knack.NETZ),
+    NUSS_4(Hero.HOERNCHEN, "Wehrpflicht", "Rekruten warten schon im Gebüsch.", Knack.RUDEL),
+    ROTZ_1(Hero.SEUCHE, "Tröpfchenflug", "Nachbarhäuser verlieren Bewohner, ganz ohne Besuch.", Knack.GIFT),
+    ROTZ_2(Hero.SEUCHE, "Noch mehr Rotz", "Rotzilla wird breiter. Und breiter.", Knack.DICK),
+    ROTZ_3(Hero.SEUCHE, "Klebespur", "Wer zu nah kommt, bleibt kleben.", Knack.STARRE),
+    ROTZ_4(Hero.SEUCHE, "Desinfektionsmittelresistent", "Steine und Seife prallen oft ab.", Knack.SCHIRM),
+    LAMA_1(Hero.LAMA, "Unschuldsblick", "Neugierige kommen freiwillig näher.", Knack.SOG),
+    LAMA_2(Hero.LAMA, "Weiche Lippen", "Lautloser essen heißt schneller essen.", Knack.BISS),
+    LAMA_3(Hero.LAMA, "Hutbörse", "Jeder Bewohner bringt mehr Schrott.", Knack.GOLD),
+    LAMA_4(Hero.LAMA, "Zielspucken", "Spucke kommt öfter und trifft härter.", Knack.WUCHT),
+    RATTE_1(Hero.RATTE, "Zangengriff", "Kappt regelmäßig einen Mast in der Nähe.", Knack.NETZ),
+    RATTE_2(Hero.RATTE, "Gullykarte", "Der Kanalsprung ist schneller wieder bereit.", Knack.KNOPF),
+    RATTE_3(Hero.RATTE, "Betäubungsnadel", "Leute in der Nähe schlafen im Stehen ein.", Knack.STARRE),
+    RATTE_4(Hero.RATTE, "Großfamilie", "38 Geschwister. Ein paar kommen mit.", Knack.RUDEL),
+    VIRUS_1(Hero.VIRUS, "Kopierfehler", "Mehr Kopien zum Start und unterwegs.", Knack.RUDEL),
+    VIRUS_2(Hero.VIRUS, "Luftfilterlücke", "Häuser in der Nähe leeren sich langsam.", Knack.GIFT),
+    VIRUS_3(Hero.VIRUS, "Dicke Hülle", "Steine prallen oft ab.", Knack.SCHIRM),
+    VIRUS_4(Hero.VIRUS, "Express-Mutation", "Rennt schneller.", Knack.TEMPO),
+    DROPS_1(Hero.PILLE, "Bassbox", "Regelmäßig drückt der Bass die Wände ein.", Knack.WELLE),
+    DROPS_2(Hero.PILLE, "Rattenfänger-Remix", "Zieht Tänzer von weiter weg an.", Knack.SOG),
+    DROPS_3(Hero.PILLE, "Zugabe", "Der Knopf ist schneller wieder bereit.", Knack.KNOPF),
+    DROPS_4(Hero.PILLE, "Eintrittsgeld", "Jeder Gast lässt mehr Schrott da.", Knack.GOLD),
+    CHAD_1(Hero.REICHER, "Eisen Nummer 7", "Der Abschlag ist schneller wieder bereit.", Knack.KNOPF),
+    CHAD_2(Hero.REICHER, "Papas Konto", "Noch mehr Schrott je Bewohner.", Knack.GOLD),
+    CHAD_3(Hero.REICHER, "Eigenbedarf", "Mieter in der Nähe ziehen von selbst aus.", Knack.GIFT),
+    CHAD_4(Hero.REICHER, "Golfwagen-Tuning", "Fährt schneller. Ohne Führerschein.", Knack.TEMPO),
+    KRIEG_1(Hero.REITER, "Stille Post", "Streit entsteht schon beim Vorbeireiten, und mehr davon.", Knack.WUCHT),
+    KRIEG_2(Hero.REITER, "Streithähne", "Zwei Hähne mit Flüstertüte reiten mit.", Knack.RUDEL),
+    KRIEG_3(Hero.REITER, "Neues Hufeisen", "Das Pferd bremst noch weniger.", Knack.TEMPO),
+    KRIEG_4(Hero.REITER, "Dickes Fell", "Pfannen und Steine prallen oft ab.", Knack.SCHIRM),
+    WOLF_1(Hero.WERWOLF, "Gänsehaut", "Das Heulen lässt Leute regelmäßig erstarren.", Knack.STARRE),
+    WOLF_2(Hero.WERWOLF, "Zahnzusatzversicherung", "Beißt schneller.", Knack.BISS),
+    WOLF_3(Hero.WERWOLF, "Rudelführer", "Das Rudel wartet schon vor dem Ort.", Knack.RUDEL),
+    WOLF_4(Hero.WERWOLF, "Leckerli", "Jeder Bewohner gibt mehr Mondlicht.", Knack.SNACK),
+    VLAD_1(Hero.VAMPIR, "Blutgruppe egal", "Jeder Bewohner gibt mehr Energie.", Knack.SNACK),
+    VLAD_2(Hero.VAMPIR, "Stromsparer", "Dreht regelmäßig jemandem das Licht ab.", Knack.NETZ),
+    VLAD_3(Hero.VAMPIR, "Hypnoseblick", "Leute kommen von selbst näher.", Knack.SOG),
+    VLAD_4(Hero.VAMPIR, "Flugschein", "Fledermausflug schneller wieder bereit.", Knack.KNOPF),
+    HELGA_1(Hero.MENSCH, "Starkstromkabel", "Der Ventilator ist schneller wieder bereit.", Knack.KNOPF),
+    HELGA_2(Hero.MENSCH, "Freiwillige Feuerwehr", "Nachbarn mit Helm bringen auch Leute in den Keller.", Knack.RUDEL),
+    HELGA_3(Hero.MENSCH, "Sirenentest", "Bewohner in der Nähe gehen von selbst runter.", Knack.GIFT),
+    HELGA_4(Hero.MENSCH, "Bauhelm, Größe L", "Was geflogen kommt, prallt oft ab.", Knack.SCHIRM);
+
+    companion object { const val MAX = 3; val PRICE = intArrayOf(120, 320, 750); fun of(h: Hero) = entries.filter { it.hero == h } }
+}

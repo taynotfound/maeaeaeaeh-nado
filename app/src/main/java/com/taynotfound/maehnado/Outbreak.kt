@@ -11,7 +11,7 @@ import kotlin.math.min
 class Outbreak(private val s: Sim) {
     private val i = s.level.index
     private val power = min(1.45f, .7f + i * .015f)
-    val disease = DISEASES[i / World.PER_CONTINENT % DISEASES.size]
+    val disease = DISEASES[(s.level.nr / 7) % DISEASES.size]
     /** Einer der Rivalen hat hier Heimvorteil. Wer neu ist, stellt sich so vor. */
     val lead: Side
     /** Hoechstens vier auf einmal, sonst wird es unuebersichtlich. */
@@ -26,12 +26,13 @@ class Outbreak(private val s: Sim) {
             roster = listOf(Side.TORNADO) + (when (me) { Hero.WERWOLF -> listOf(Side.VAMPIR); Hero.VAMPIR -> listOf(Side.WERWOLF); else -> emptyList() } + rest).take(2) + me.side
         } else {
         lead = if (era != null) era.sides[0] else DEBUT.firstOrNull { it.second == i }?.first ?: pool[(i * 7 + i / 5) % pool.size]
-        roster = listOf(lead) + (pool - lead).shuffled(kotlin.random.Random(i * 31 + 5)).take(3)
+        val visitor = listOfNotNull(s.past.guest)
+        roster = (listOf(lead) + visitor + (pool - lead).shuffled(kotlin.random.Random(i * 31 + 5))).distinct().take(4)
         }
     }
     fun active(o: Side) = o == Side.STURM || o in roster
     /** Groessere Staedte, groesserer Hunger: sonst waeren Rivalen in Metropolen Statisten. */
-    private fun appetite(o: Side) = LEAD * (if (s.ally(o)) .3f else if (o == lead) 1f else if (o == Side.APOKALYPSE) .7f else .4f) * min(1f, .5f + i * .05f) * s.population / 900f * (1f + max(0, i - 36) * .03f)
+    private fun appetite(o: Side) = LEAD * (if (s.ally(o)) .3f else if (o == lead) 1f else if (o == Side.APOKALYPSE) .7f else .4f) * min(1f, .5f + i * .05f) * s.crowd / 900f * (1f + max(0, i - 36) * .03f)
     private val owed = FloatArray(Side.entries.size)
 
     private var tick = 0f
@@ -43,7 +44,7 @@ class Outbreak(private val s: Sim) {
     /** Verbannung der Daemonenziege, 0 = sie ist da. */
     var exile = 6f; private set
     var demon: Actor? = null; private set
-    val films = if (s.level.dlc == null) Film.at(i) else emptyList()
+    val films = if (s.level.dlc == null) Film.at(s.level.place) else emptyList()
     private val queue = ArrayDeque(films)
     private var nextFilm = 8f
     val caught = ArrayList<Film>()
@@ -79,7 +80,7 @@ class Outbreak(private val s: Sim) {
         if (active(Side.ZOMBIES)) zombies(dt)
         squirrels(dt); goat(dt); films(dt); arrivals(dt); landlords(dt); defence(dt)
         for (n in s.actors.indices) { val a = s.actors[n]; if (!a.gone) when (a.who) {
-            Who.LAMA -> lama(a, dt); Who.RATTE -> rat(a, dt); Who.VIRUS -> virus(a, dt); Who.SCHLEIM -> slime(a, dt); Who.PILLE -> pill(a, dt); Who.REICHER -> rich(a, dt); Who.SOLDAT -> soldier(a, dt); Who.WACHE -> guard(a, dt); Who.WOLF -> wolf(a, dt); Who.VAMP -> vamp(a, dt); Who.TORNADO -> twister(a, dt)
+            Who.LAMA -> lama(a, dt); Who.RATTE -> rat(a, dt); Who.VIRUS -> virus(a, dt); Who.SCHLEIM -> slime(a, dt); Who.PILLE -> pill(a, dt); Who.REICHER -> rich(a, dt); Who.SOLDAT -> soldier(a, dt); Who.STREITHAHN -> rooster(a, dt); Who.FEUERWEHR -> { if (!idle(a, dt)) siege(a, Side.MENSCHEN, 84f, 2.6f, 2) }; Who.TEUFEL -> imp(a, dt); Who.WACHE -> guard(a, dt); Who.WOLF -> wolf(a, dt); Who.VAMP -> vamp(a, dt); Who.TORNADO -> twister(a, dt)
             Who.TIER, Who.GOAT -> if (a.cursed) beast(a, dt)
             Who.ZOMBIE, Who.ZHOERNCHEN -> zombie(a, dt); Who.HOERNCHEN -> squirrel(a, dt); Who.SCHURKE -> villain(a, dt); else -> {} } }
     }
@@ -136,7 +137,7 @@ class Outbreak(private val s: Sim) {
         graves -= dt
         if (graves > 0f) return
         graves = 17f - 5f * power
-        val far = List(6) { s.luck() * (s.size - 80f) + 40f to s.street() }.maxBy { hypot(it.first - s.x, it.second - s.y) }
+        val far = far()
         val first = count(Who.ZOMBIE) == 0
         rise(far.first, far.second, 2 + i / 14)
         s.curse(Side.ZOMBIES)
@@ -259,7 +260,7 @@ class Outbreak(private val s: Sim) {
         g.bite += dt * power * (if (s.grid.on(Line.STROM, g.x, g.y)) 1f else 1.6f) * (if (s.event == Event.FULLMOON) 1.8f else 1f)
         if (g.bite > 3.4f) {
             g.bite = 0f; g.laugh = 1.2f
-            reap(t, Side.ZIEGE, 2 + t.people / 5); s.ignite(t, Side.ZIEGE)
+            reap(t, Side.ZIEGE, if (s.kills[Side.ZIEGE.ordinal] > s.kills[0]) 2 else 2 + t.people / 8); s.ignite(t, Side.ZIEGE)
             s.rings += Ring(g.x, g.y, 70f); s.say("MÄH-PHISTO!", g.x, g.y - 60f, Side.ZIEGE.color, false)
             if (hypot(g.x - s.x, g.y - s.y) < 420f) s.fx.sound(Sfx.DEMON, .5f, 1.2f)
         }
@@ -286,7 +287,7 @@ class Outbreak(private val s: Sim) {
     // ---------------------------------------------------------------- Die Neuen
 
     private val nextWave = FloatArray(Side.entries.size) { 5f + it * .8f }
-    private fun far(): Pair<Float, Float> = List(6) { s.luck() * (s.size - 80f) + 40f to s.street() }.maxBy { hypot(it.first - s.x, it.second - s.y) }
+    private fun far(): Pair<Float, Float> = List(14) { s.luck() * (s.size - 80f) + 40f to s.street() }.minBy { kotlin.math.abs(hypot(it.first - s.x, it.second - s.y) - 640f) }
 
     private fun wave(o: Side, w: Who, dt: Float, every: Float, cap: Int, n: Int, news: News, sound: Sfx, rate: Float) {
         if (!active(o)) return
@@ -311,21 +312,15 @@ class Outbreak(private val s: Sim) {
             val (fx, fy) = far(); twin = s.spawn(Who.TORNADO, fx, fy.coerceIn(60f, s.size - 60f)).also { it.timer = 0f }
             s.introduce(Side.TORNADO, twin, fx, fy); s.news(News.TWISTER, true); s.fx.sound(Sfx.RAGE, .5f, .8f)
         }
-        if (active(Side.KRIEG)) {
-            nextWave[Side.KRIEG.ordinal] -= dt
-            if (nextWave[Side.KRIEG.ordinal] <= 0f) {
-                nextWave[Side.KRIEG.ordinal] = 9f / power
-                val had = count(Who.SOLDAT)
-                if (had < 16) { repeat(2) { team -> draft(team, 3) }; s.curse(Side.KRIEG); s.news(News.WAR, had == 0); s.fx.sound(Sfx.TUBA, .5f, 1.4f) }
-            }
-        }
+        wave(Side.MENSCHEN, Who.FEUERWEHR, dt, 12f, 5, 1, News.START, Sfx.BELL, 1.2f)
+        wave(Side.KRIEG, Who.STREITHAHN, dt, 11f, 2 + i / 28, 1, News.WAR, Sfx.TUBA, 1.4f)
     }
 
     // ---------------------------------------------------------------- DLC-Gegner
 
     var twin: Actor? = null; internal set
     /** Umfang des feindlichen Sturms: waechst mit seiner Beute. */
-    val girth get() = 34f + 60f * min(.45f, s.kills[Side.TORNADO.ordinal] / s.population.toFloat())
+    val girth get() = 34f + 60f * min(.45f, s.kills[Side.TORNADO.ordinal] / s.crowd)
 
     private fun twister(a: Actor, dt: Float) {
         val rr = girth; val d = max(1f, hypot(a.x - s.x, a.y - s.y))
@@ -362,10 +357,21 @@ class Outbreak(private val s: Sim) {
 
     /** Aus einem Haus eingezogen: Die Bevoelkerung bleibt dabei gleich gross. */
     private fun recruit(t: Thing, w: Who): Actor? { if (t.people <= 0) return null; t.people--; return s.spawn(w, t.x + (s.luck() - .5f) * t.w, t.y + t.d / 2 + 10f).also { it.timer = 0f } }
-    private fun draft(team: Int, n: Int) {
-        val homes = s.things.filter { it.alive && it.people > 2 && (it.x < s.size / 2) == (team == 0) }; if (homes.isEmpty()) return
-        val h = homes[(s.luck() * homes.size).toInt().coerceAtMost(homes.size - 1)]
-        repeat(n) { recruit(h, if (team == 0) Who.SOLDAT else Who.SOLDAT)?.loot = team }
+    /** Zwei Haushalte, ein Vorwurf: Die Leute kommen freiwillig raus und bringen Pfannen mit. */
+    internal fun incite(h: Thing, n: Int): Boolean {
+        if (h.people <= 0 || count(Who.SOLDAT) > 27) return false
+        val o = house(h.x, h.y, 330f) { it !== h && it.people > 0 }
+        repeat(n) { recruit(h, Who.SOLDAT)?.loot = 0; recruit(o ?: h, Who.SOLDAT)?.loot = 1 }
+        s.say(QUARREL[(s.luck() * QUARREL.size).toInt().coerceAtMost(QUARREL.size - 1)], h.x, h.y - h.h, Side.KRIEG.color, false); return true
+    }
+    /** Der Streithahn wirft nie selbst. Er erzaehlt nur, was der Nachbar gesagt haben soll. */
+    private fun rooster(a: Actor, dt: Float) {
+        if (idle(a, dt)) return
+        val h = a.aim
+        if (h == null || !h.alive || h.people < 2) { a.aim = house(a.x, a.y) { it.people > 1 && it.dist(a.x, a.y) > 90f } ?: house(a.x, a.y); a.vx = 0f; a.vy = 0f; return }
+        if (h.dist(a.x, a.y) > 24f) { toward(a, h.x, h.y + h.d / 2 + 10f, 82f); return }
+        a.vx = 0f; a.vy = 0f; if (a.bite > 0f) return
+        a.bite = 3.4f / power; incite(h, 2); a.aim = null; s.rings += Ring(a.x, a.y, 70f); if (hypot(a.x - s.x, a.y - s.y) < 380f) s.fx.sound(Sfx.TUBA, .4f, 1.6f)
     }
 
     /** Zum naechsten bewohnten Haus laufen und dort alle paar Sekunden jemanden holen. true beim Zubeissen. */
@@ -444,21 +450,35 @@ class Outbreak(private val s: Sim) {
     }
     private fun landlords(dt: Float) { for (t in s.things) if (t.owned && t.alive && t.people > 0) { t.rent += dt * power; if (t.rent > 5f) { t.rent = 0f; reap(t, Side.REICHE, 1); if (s.luck() < .25f) s.say("MIETE!", t.x, t.y - t.h, Side.REICHE.color, false) } } }
 
-    /** Zwei Strassenseiten, ein Krieg. Danebenschiessen koennen sie am besten. */
+    /** Nachbarn im Streit: Staubwolke, Pfanne, Pantoffel. Wer verliert, zieht beleidigt weg. Ohne Hetzer vertragen sie sich. */
     private fun soldier(a: Actor, dt: Float) {
         if (idle(a, dt)) return
-        if (a.timer <= 0f || a.prey?.gone != false) { a.timer = 1f; var b: Actor? = null; var bd = 1e9f; for (o in s.actors) if (o.who == Who.SOLDAT && !o.gone && o.loot != a.loot) { val d = hypot(o.x - a.x, o.y - a.y); if (d < bd) { bd = d; b = o } }; a.prey = b }
+        val mine = s.ally(Side.KRIEG)
+        if (a.high > 0f) {   // Mitten in der Staubwolke
+            a.high -= dt; a.vx = 0f; a.vy = 0f; val e = a.prey
+            if (e == null || e.gone) { a.high = 0f; return }
+            if (s.luck() < dt * 2.2f) s.say(POW[(s.luck() * POW.size).toInt().coerceAtMost(POW.size - 1)], a.x, a.y - 34f, Sim.YELLOW, false)
+            if (a.high <= 0f && a.loot == 0) { val l = if (s.luck() < .5f) a else e; val w = if (l === a) e else a; l.gone = true; w.high = 0f; w.prey = null; w.bite = 1f; s.kill(Side.KRIEG, 1)
+                s.say(LEAVE[(s.luck() * LEAVE.size).toInt().coerceAtMost(LEAVE.size - 1)], l.x, l.y - 30f, Side.KRIEG.color, false)
+                // Und weil alle mithoeren, ziehen die Nachbarn gleich mit
+                house(l.x, l.y, 260f)?.let { reap(it, Side.KRIEG, 1) } }
+            return
+        }
+        if (a.timer <= 0f || a.prey?.gone != false) { a.timer = 1f; var b: Actor? = null; var bd = 520f; for (o in s.actors) if (o.who == Who.SOLDAT && !o.gone && o.loot != a.loot && o.high <= 0f) { val d = hypot(o.x - a.x, o.y - a.y); if (d < bd) { bd = d; b = o } }; a.prey = b }
         val e = a.prey
-        if (e == null) { siege(a, Side.KRIEG, 50f, 3f, 1, 40f); return }
+        if (e == null || e.high > 0f) {
+            a.sick += dt; a.vx = 0f; a.vy = 0f
+            if (a.sick > (if (mine) 7f else 3.5f)) { a.gone = true; s.spawn(Who.PERSON, a.x, a.y); s.say("ACH, KOMM HER.", a.x, a.y - 28f, Sim.WHITE, false) }   // Vertragen
+            return
+        }
+        a.sick = 0f
         val d = hypot(e.x - a.x, e.y - a.y)
-        if (d > 95f) { toward(a, e.x, e.y, 58f); return }
-        a.vx = 0f; a.vy = 0f; a.yaw = kotlin.math.atan2(e.x - a.x, e.y - a.y)
-        if (a.bite > 0f) return
-        a.bite = 1.7f + s.luck(); s.bit(Bit.SPARK, a.x, a.y, 16f, Sim.WHITE, 4f); s.bit(Bit.DUST, a.x, a.y, 16f, 0xFFD8D4CC.toInt(), 8f)
-        if (s.luck() < .3f) { e.gone = true; s.kill(Side.KRIEG, 1); s.say("AUTSCH, EHRE!", e.x, e.y - 26f, Side.KRIEG.color, false) }
-        else house(e.x, e.y, 260f)?.let { reap(it, Side.KRIEG, 1); s.bit(Bit.CHUNK, it.x, it.y + it.d / 2, it.h * .5f, 0xFF8A8078.toInt(), 6f) }
-        if (hypot(a.x - s.x, a.y - s.y) < 320f) s.fx.sound(Sfx.SMALL, .35f, 1.5f)
+        if (d > 17f) { toward(a, e.x, e.y, 76f); return }
+        a.high = 2.1f / power; e.high = a.high; e.prey = a; a.prey = e; e.x = a.x + 7f; e.y = a.y; if (hypot(a.x - s.x, a.y - s.y) < 320f) s.fx.sound(Sfx.BONK, .35f, 1.2f)
     }
+
+    /** Kleine Teufel aus dem Hoellentor. */
+    private fun imp(a: Actor, dt: Float) { if (idle(a, dt)) return; if (siege(a, Side.ZIEGE, 88f, 2.8f, 1) && s.luck() < .3f) { s.say("HIHI!", a.x, a.y - 34f, 0xFFFF7A1E.toInt(), false); a.aim?.let { if (s.luck() < .3f) s.ignite(it, Side.ZIEGE) } } }
 
     // ---------------------------------------------------------------- Gegenwehr der Menschen
 
@@ -468,8 +488,8 @@ class Outbreak(private val s: Sim) {
         val era = s.level.era
         muster -= dt; bags -= dt
         if (muster <= 0f) {
-            muster = if (era != null) 8f else 11f
-            if (count(Who.WACHE) < (era?.guards ?: min(9, 2 + i / 7))) house(s.x, s.y, 460f) { it.dist(s.x, s.y) > s.r + 90f && it.people > 3 }?.let { h -> repeat(2) { recruit(h, Who.WACHE) } }
+            muster = (if (era != null) 8f else 11f) * if (s.past.visits > 0) .7f else 1f
+            if (s.level.hero != Hero.MENSCH && count(Who.WACHE) < (era?.guards ?: min(9, 2 + i / 7))) house(s.x, s.y, 460f) { it.dist(s.x, s.y) > s.r + 90f && it.people > 3 }?.let { h -> repeat(2) { recruit(h, Who.WACHE) } }
         }
         val v = hypot(s.vx, s.vy)
         if (bags <= 0f && v > 60f && s.things.count { it.kind == Kind.WALL && it.alive } < (era?.walls ?: min(7, 2 + i / 8))) {
@@ -581,6 +601,9 @@ class Outbreak(private val s: Sim) {
         const val LEAD = 13f
         val HATS = listOf("ZYLINDER!", "MELONE!", "PUDELMÜTZE!", "FEZ!", "CAP!", "STROHHUT!", "BAUHELM!", "BADEKAPPE!")
         val FILMCURSE = listOf("Dein Film war Mist!", "Geh zurück in die Videothek!", "Zwei Sterne! Höchstens!", "Billiges Kostüm, Schätzchen!", "Verflucht sei dein Drehbuch!", "Fortsetzung? BITTE NICHT!")
+        val QUARREL = listOf("DER HAT DEINEN PARKPLATZ!", "DIE HECKE IST ZU HOCH!", "ER HAT GELACHT!", "DEIN GRILL STINKT, SAGT SIE!", "WER HAT GEHUPT?", "SEIN HUND WAR DAS!", "DU SCHULDEST IHM EIER!", "MUSIK NACH ZEHN!")
+        val POW = listOf("PATSCH!", "PFANNE!", "PANTOFFEL!", "KARTOFFEL!", "ZWICK!", "NIMM DAS! UND DAS KISSEN!")
+        val LEAVE = listOf("ICH ZIEH WEG!", "MIT EUCH NIE WIEDER!", "RUFT NICHT AN!", "BELEIDIGT AB!", "ICH SAG'S MAMA!")
         val DEBUT = listOf(Side.ZOMBIES to 0, Side.SEUCHE to 1, Side.HOERNCHEN to 2, Side.ZIEGE to 3, Side.RATTEN to 4, Side.LAMAS to 5, Side.KRIEG to 7, Side.VIREN to 9, Side.DROGEN to 11, Side.REICHE to 13)
     }
 }

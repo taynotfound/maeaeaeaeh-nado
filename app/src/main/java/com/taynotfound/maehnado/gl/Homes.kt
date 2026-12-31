@@ -87,7 +87,9 @@ private fun Builder.palms(x: Float, z: Float, h: Float) { cyl(x, z, 1.6f, 1.2f, 
 
 // ---------------------------------------------------------------- Haeuser
 
-internal fun Builder.house(c: Culture, v: Int) { when (c) {
+internal fun Builder.house(c: Culture, v: Int) { c.kin?.let { house(it, 0); return }; when (c) {
+    Culture.VELTHAR -> crystal(v)
+    Culture.WEIHNACHT -> { b(0f, 0f, 0f, 28f, 4f, 22f, STONE); b(0f, 4f, 0f, 26f, 19f, 20f, T, TINT1); saddle(26f, 20f, 23f, 24f, 4f, v == 1); for (k in 0..7) ball(-28f + k * 8f, 22f + k % 2, 23f, 2f, 2f, 2f, intArrayOf(0xE8455A, 0xFFD23A, 0x5AB8F0, 0x6FD07A)[k % 4], LIGHT, 6, 4); for (k in 0..6) ball(-24f + k * 8f, 24.4f, 21.6f, 4.4f, 2.6f, 3f, WHITE, seg = 7, rings = 5); b(-10f, 4f, 20.4f, 5f, 14f, .8f, 0x2E7A4A); at(-10f, 13f, 21.6f) { torus(2.8f, .9f, 0x3F9A5A, seg = 12, side = 5); ball(0f, -2.6f, .6f, 1.2f, 1.2f, .8f, 0xE8455A, seg = 6, rings = 4) }; window(11f, 13f, 20.4f, 13f, 10f, true); chimney(14f, -6f, 30f, 50f); if (v == 1) for (s in LR) tube(floatArrayOf(s * 24f, 0f, 25f, 1.6f, s * 24f, 14f, 25f, 1.6f, s * 20f, 18f, 25f, 1.4f, s * 17f, 14f, 25f, 1.2f), 0xFFFFFF, seg = 6) }
     // Zechenhaus aus Ziegeln, mit Taubenschlag
     Culture.RUHR -> if (v == 0) { shell(29f, 23f, 33f, 0x4A454E); saddle(29f, 23f, 33f, 20f, 3f, false); for (y in floatArrayOf(10f, 24f)) b(0f, y - 1f, 23.2f, 29f, 1f, .4f, 0xD8C8B0)
         for (x in floatArrayOf(-20f, -6f, 20f)) window(x, 25f, 23f, 8f, 9f, x == 20f); window(-18f, 11f, 23f, 12f, 9f, true); portal(8f, 23f, 4.6f, 16f, 0x2F5F4A); b(8f, 18f, 26f, 7f, 1.2f, 4f, 0x4A454E); sideWindows(29f, 16f); chimney(16f, -5f, 40f, 60f, 0x8A4A3A, 2); b(-25f, 0f, 29f, 4f, 7f, 4f, 0x3B3944); dish(-22f, 52f, 9f) }
@@ -201,6 +203,7 @@ internal fun Builder.house(c: Culture, v: Int) { when (c) {
     Culture.ZUCKER -> with(Model.CAKE_HOUSE) { make() }
     Culture.MOND -> if (v == 0) with(Model.STATION) { make() } else { dome(0f, 0f, 0f, 27f, 30f, T, TINT1); for (k in 0..5) { val a = k * 1.047f; tube(floatArrayOf(cos(a) * 27.4f, 0f, sin(a) * 27.4f, 1f, cos(a) * 20f, 20.6f, sin(a) * 20f, 1f, 0f, 30.6f, 0f, 1f), T, TINT2, 5) }; at(0f, 0f, 24f) { m.rx(PIF / 2); cyl(0f, -8f, 9f, 9f, -4f, 8f, 0xD5D8E2, seg = 14); cyl(0f, -8f, 6.4f, 6.4f, 8f, 8.8f, 0x4C6FA5, seg = 12) }; for (s in LR) at(s * 16f, 13f, 19f) { m.ry(s * .6f); disc(0f, 0f, 0f, 4.6f, WHITE); disc(0f, 0f, 1f, 3.6f, LAMP, LIGHT) }; dish(12f, 31f, -6f); for (s in LR) b(s * 33f, 9f, -6f, 6f, .8f, 12f, 0x2F4A8A) }
     Culture.HOELLE -> { shell(27f, 21f, 34f, INK); if (v == 0) { hip(34f, 31f, 25f, 26f, 6f); for (x in LR) { cyl(x * 24f, 18f, 4f, 0f, 34f, 56f, INK, seg = 6) } } else { saddle(27f, 21f, 34f, 27f, 3f, true, steps = 5); for (s in LR) tube(floatArrayOf(s * 7f, 58f, 20f, 2.4f, s * 15f, 64f, 20f, 1.7f, s * 13f, 72f, 20f, .4f), INK, seg = 6) }; for (s in LR) { at(s * 14f, 23f, 21.4f) { m.rz(s * .4f); b(0f, -4f, 0f, 5.4f, 7f, .6f, 0xFFB02E, LIGHT) } }; b(0f, 0f, 21.4f, 10f, 13f, .7f, INK); for (k in 0..4) at(-8f + k * 4f, 13f, 22.4f) { m.rx(PIF); cyl(0f, 0f, 1.6f, 0f, 0f, 5f, WHITE, seg = 4) }; b(0f, 0f, 22.2f, 7f, 5f, .5f, 0xFF6A2E, LIGHT); chimney(-14f, -6f, 40f, 66f, 0x3A2430); cyl(-14f, -6f, 3f, 0f, 68f, 76f, 0xFFA51F, LIGHT, 6) }
+    else -> {}
 } }
 
 private val Boolean.i get() = if (this) 1 else 0
@@ -222,7 +225,8 @@ private fun Builder.shops(frame: Int, a: Int, c: Int, n: Int = 10) { b(0f, 1f, 3
 /** Zwei Haeuser derselben Bauart wachsen zusammen. */
 private fun Builder.pair(c: Culture, w: Float = .8f, h: Float = 1.5f, d: Float = 1.3f) { for (s in LR) at(s * 23.6f, 0f, 0f) { m.s(w, h * (if (s < 0) 1f else .92f), d); house(c, if (s < 0) 0 else 1) } }
 
-internal fun Builder.block(c: Culture) { when (c) {
+internal fun Builder.block(c: Culture) { c.kin?.let { pair(it, .8f, 1.5f); return }; when (c) {
+    Culture.VELTHAR -> pair(c, .8f, 1.7f); Culture.WEIHNACHT -> pair(c, .8f, 1.4f)
     Culture.STEINZEIT, Culture.WIKING, Culture.MITTELALTER, Culture.AZTEKEN, Culture.WESTERN, Culture.KARPATEN, Culture.SUEDSEE, Culture.OUTBACK, Culture.RHEIN, Culture.ALPEN -> pair(c)
     Culture.EIS, Culture.ATLANTIS, Culture.ZUCKER, Culture.MOND, Culture.HOELLE, Culture.NEO -> pair(c, .78f, 1.45f)
     Culture.AEGYPTEN -> { taper1(47f, 32f, 43f, 28f, 44f); parapet(43.4f, 28.4f, 44f, 4f); b(-14f, 44f, -4f, 26f, 26f, 22f, T, TINT1); parapet(26f, 22f, 70f, 3f); b(0f, 38f, 29f, 43f, 4f, .5f, WHITE); for (k in 0..17) b(-40f + k * 4.7f, 38.6f, 29.6f, 1.5f, 2.8f, .3f, intArrayOf(0xC2392E, 0x2F7FA8, 0xE0A02A)[k % 3]); for (k in 0..5) { cyl(-37f + k * 14.8f, 34f, 2.4f, 2f, 0f, 22f, if (k % 2 == 0) 0xD8502A else 0x2F9A7A, seg = 8); cyl(-37f + k * 14.8f, 34f, 2f, 4.4f, 22f, 27f, 0xE0A02A, seg = 8) }; b(0f, 27f, 33f, 43f, 3f, 4f, WHITE); hole(0f, 0f, 31.4f, 6f, 18f); for (k in 0..3) hole(-32f + k * 21f, 9f, 31.4f, 2.4f, 8f, k == 1); for (k in 0..3) hole(-32f + k * 12f, 54f, 18f, 2.4f, 8f, k % 2 == 0); awning(14f, 42f, 60f, -12f, 0xE4C88A, 0xC2392E, 5, 22f); for (z in LR) for (x in floatArrayOf(15f, 41f)) b(x, 44f, z * 11f - 2f, .9f, 14f, .9f, WOOD) }
@@ -244,7 +248,8 @@ internal fun Builder.block(c: Culture) { when (c) {
 
 // ---------------------------------------------------------------- Hochhaeuser: Wand bis x 36, z 29, Hoehe 150
 
-internal fun Builder.tower(c: Culture) { when (c) {
+internal fun Builder.tower(c: Culture) { c.kin?.let { tower(it); return }; when (c) {
+    Culture.VELTHAR -> at(0f, 0f, 0f) { m.s(1f, 4f, 1f); crystal(1) }; Culture.WEIHNACHT -> at(0f, 0f, 0f) { m.s(1.1f, 3.4f, 1.1f); house(c, 0) }
     // Stufen, Rippen und Spitze
     Culture.OSTKUESTE, Culture.ZWANZIGER, Culture.LONDON -> { b(0f, 0f, 0f, 36f, 78f, 29f, T, TINT1); b(0f, 78f, 0f, 27f, 44f, 22f, T, TINT1); b(0f, 122f, 0f, 18f, 26f, 15f, T, TINT1); for ((w, d, y) in arrayOf(Triple(36f, 29f, 78f), Triple(27f, 22f, 122f), Triple(18f, 15f, 148f))) b(0f, y - 3f, 0f, w + 1f, 4f, d + 1f, T, TINT2)
         for ((w, z, r) in arrayOf(Triple(36f, 29f, 8f to 74f), Triple(27f, 22f, 82f to 118f), Triple(18f, 15f, 126f to 145f))) { val n = (w / 4.5f).toInt(); for (k in 0 until n) { val x = -w + (k + .5f) * 2 * w / n; b(x, r.first, z + .2f, w / n * .5f, r.second - r.first, .5f, GLASS); var y = r.first + 5f; while (y < r.second - 4f) { b(x, y, z + .5f, w / n * .62f, 2f, .5f, T, TINT1); if ((y.toInt() + k * 7) % 5 == 0) b(x, y + 2.4f, z + .5f, w / n * .4f, 3.6f, .5f, LAMP, LIGHT); y += 9f } }; for (s in LR) { b(s * (w + .2f), r.first, 0f, .4f, r.second - r.first, z * .7f, GLASS) } }
@@ -281,3 +286,15 @@ private fun Builder.lathe2y(y: Float) = at(0f, y, 0f) { lathe(floatArrayOf(5f, 0
 private fun Builder.cyl2(x: Float, y: Float) = at(x, y, 0f) { m.rz(if (x > 0f) -.9f else .9f); cyl(0f, 0f, 4f, 0f, 0f, 16f, INK, seg = 6) }
 private fun Builder.hole2(x: Float, y: Float, z: Float) = b(x, y, z, .7f, 9f, 4.6f, GLASS)
 private fun Builder.torus2(y: Float, r: Float, c: Int) = at(0f, y, 0f) { torus(r, 1.6f, c, LIGHT, 22, 5); b(0f, -r, 0f, 1f, r * 2, 1f, STEEL); for (k in 0..3) at(0f, 0f, 0f) { m.rz(k * .785f); b(0f, -r, 0f, .5f, r * 2, .5f, STEEL) } }
+
+/** Haus auf Velthar: Kristallkuppel auf Saeulen oder ein Buendel Tuerme. */
+private fun Builder.crystal(v: Int) {
+    cyl(0f, 0f, 29f, 27f, 0f, 4f, 0x4A3E78, seg = 8)
+    if (v == 0) {
+        for (k in 0..7) { val a = k * .7854f + .39f; cyl(cos(a) * 22f, sin(a) * 18f, 2f, 1.6f, 4f, 24f, T, TINT1, 6) }
+        cyl(0f, 0f, 14f, 14f, 4f, 24f, T, TINT1, 8); b(0f, 4f, 13.4f, 5f, 14f, 1.4f, 0x2A2050); cyl(0f, 0f, 27f, 24f, 24f, 28f, T, TINT2, 8)
+        lathe(floatArrayOf(23f, 28f, 17f, 38f, 6f, 46f, 0f, 54f), 6, T, TINT2); ball(0f, 57f, 0f, 3.4f, 3.4f, 3.4f, 0xFFF2B0, LIGHT, 8, 6)
+    } else for ((x, z, r, h) in listOf(floatArrayOf(-12f, -4f, 12f, 46f), floatArrayOf(11f, 2f, 10f, 36f), floatArrayOf(-4f, 13f, 8f, 24f))) at(x, 0f, z) {
+        lathe(floatArrayOf(r * .8f, 3f, r, h * .3f, r * .8f, h * .75f, 0f, h * 1.15f), 6, T, if (r > 9f) TINT1 else TINT2); b(0f, 8f, r * .82f, 2.2f, 7f, .8f, LAMP, LIGHT)
+    }
+}

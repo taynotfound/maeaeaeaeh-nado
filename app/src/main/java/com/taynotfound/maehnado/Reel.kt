@@ -1,7 +1,7 @@
 package com.taynotfound.maehnado
 
 /** Zwischensequenzen, in denen die Welt anhaelt. */
-enum class Cut { DEBUT, HORROR, CHIEFS, STORY }
+enum class Cut { DEBUT, HORROR, CHIEFS, STORY, FINALE }
 class Reel(val cut: Cut, val t: Float, val page: Int = 0, val debut: Debut? = null)
 
 /** Zeitplan der Sequenzen. Bild und Text richten sich beide danach. */
@@ -38,4 +38,13 @@ object Story {
         GLITTER + 1.9f to "Der kleine, glitzernde Zauberpups war inspiriert. Er würde die Welt verändern!", STORM + .2f to "Leider hatte er nur eins verstanden: Weg mit der Menschheit.")
     const val QUESTION = "Veränderte das Alpakahörnchen doch noch die Welt?"
     const val TURN = .8f
+}
+
+/** Abspann: Velthar geht kaputt. */
+object Finale {
+    const val CRACK = 3f; const val BANG = 5f; const val RIDE = 9.5f; const val ASK = 17f; const val CREDITS = 21f
+    val lines = listOf(.4f to "Velthar. Die Welt, in der alle Götter wohnen.", CRACK to "Ein Riss. Dann noch einer. Dann hat es jemand gemerkt.", BANG + 1.4f to "Zeus wohnt jetzt wieder bei seiner Mutter.", RIDE to "Die Menschheit: verweht. Die Götter: obdachlos.",
+        13f to "Und der kleine Zauberpups? Der hatte immer noch Hunger.")
+    const val ANSWER = "Veränderte das Alpakahörnchen doch noch die Welt?"
+    val credits = listOf("Ja. Alle beide.", "", "Es wehten:", "Ein Pups", "Ein Schmetterling, unschuldig", "Doktor Mammut, bis heute kein Arzt", "", "Kein Alpaka wurde verletzt.", "Bis auf das eine.", "", "Das Horn steht jetzt im Museum.", "Das Museum steht nicht mehr.", "", "Fortsetzung folgt.", "Sobald sich jemand traut,", "wieder etwas aufzubauen.")
 }

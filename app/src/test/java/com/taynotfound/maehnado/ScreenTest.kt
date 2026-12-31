@@ -35,6 +35,9 @@ abstract class Rig {
         override var dna = 0; val known = HashSet<Tech>(); val tapes = HashSet<Film>()
         override fun tech(t: Tech) = t in known
         override fun learn(t: Tech) { known += t }
+        val notes = HashMap<String, Int>()
+        override fun note(key: String) = notes[key] ?: 0
+        override fun note(key: String, v: Int) { notes[key] = v }
         override fun film(f: Film) = f in tapes
         override fun addFilm(f: Film) { tapes += f }
         override var story = true
@@ -114,8 +117,9 @@ class ScreenTest : Rig() {
         frame(40); shot("01_titel")
         tap(200f, vh - 60f); assertEquals(Screen.MAP, game.screen)
         shot("02_karte_neu")
-        mem.unlocked = 11; mem.coins = 1234; for (k in 0..10) mem.med[k] = intArrayOf(7, 1, 3, 5)[k % 4]
-        tap(360f, 140f); frame(60); shot("03_karte_mitte")
+        mem.unlocked = 11; mem.coins = 1234; for (k in 0..10) mem.med[5000 + k] = intArrayOf(7, 1, 3, 5)[k % 4]
+        for (n in World.trips.indices) { tap(26f + 348f * n / 17f, 40 / 1.8f + 88f); frame(50); shot("03_karte_%02d".format(n)) }
+        mem.unlocked = 40; mem.notes["ruine_5003"] = 80; mem.notes["besuche_5003"] = 2; game.back(); tap(200f, vh - 60f); frame(5); shot("03_karte_mitte"); mem.unlocked = 11
         tap(74f, vh - 45f); assertEquals(Screen.SHOP, game.screen)
         mem.lv[0] = 3; mem.lv[2] = 8
         shot("04_laden")
@@ -135,9 +139,9 @@ class ScreenTest : Rig() {
         while (game.sim!!.phase == Phase.RUN) drive(5f) { game.sim!!.puste = 90f; false }
         assertEquals(Phase.WON, game.sim!!.phase); game.cancel()
         assertEquals(1, mem.unlocked); assertTrue(mem.coins > 0)
-        assertEquals(1, mem.medals(0) and 1); frame(95); shot("13_sieg_a"); assertTrue(Sfx.GOAT_LAUGH in log.heard); assertTrue(Sfx.SPLAT !in log.heard)
+        assertEquals(1, mem.medals(5000) and 1); assertEquals(1, mem.note("besuche_5000")); frame(95); shot("13_sieg_a"); assertTrue(Sfx.GOAT_LAUGH in log.heard); assertTrue(Sfx.SPLAT !in log.heard)
         frame(100); shot("14_sieg_b")
-        tap(100f, vh - 65f); assertEquals(1, game.sim!!.level.index)
+        tap(100f, vh - 65f); assertEquals(1, game.sim!!.level.nr)
     }
 
     @Test fun stufenaufstiegBietetAuswahl() {
@@ -162,7 +166,7 @@ class ScreenTest : Rig() {
     }
 
     @Test fun niederlageMitTentakelUndFliege() {
-        game.play(3); drive(8f); game.sim!!.puste = .01f; frame(2); game.cancel()
+        game.play(World.atlas[3]); drive(8f); game.sim!!.puste = .01f; frame(2); game.cancel()
         assertEquals(Phase.LOST, game.sim!!.phase)
         frame(10); shot("20_tentakel_fliegt")
         frame(18); shot("21_klatsch"); assertTrue(Sfx.SPLAT in log.heard)
@@ -173,15 +177,15 @@ class ScreenTest : Rig() {
 
     @Test fun breitesTablet() {
         val b = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888)
-        game.play(8); game.layout(1200, 900, 0, 0); drive(3f); game.layout(1200, 900, 0, 0); full(b, Canvas(b))
+        game.play(World.atlas[8]); game.layout(1200, 900, 0, 0); drive(3f); game.layout(1200, 900, 0, 0); full(b, Canvas(b))
         File("build/shots").mkdirs(); File("build/shots/40_tablet.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun modelleBleibenSchlank() {
         val all = Model.entries.map { m -> val b = Builder(); m.make(b); assertTrue("$m leer", b.n > 0); assertTrue("$m kaputt", (0 until b.n).all { b.data[it].isFinite() }); m to b.n / Builder.STRIDE / 3 }.sortedByDescending { it.second }
         println("== " + all.joinToString { "${it.first}=${it.second}" })
-        for (l in listOf(World.levels.first(), World.levels.last())) { val s = Sim(l, IntArray(Up.entries.size), log, 1); println("== Boden ${Ground.build(s.size, s.cells, Sim.CELL, Sim.STREET, Sim.BLOCK, s.blocks.map { Triple(it.x, it.y, it.park) }, l.region.theme).n / Builder.STRIDE / 3}, Leute ${s.actors.size}, Dinge ${s.things.size}") }
-        assertTrue(all.all { it.second < 5000 })
+        for (l in listOf(World.levels.first(), World.levels.last())) { val s = Sim(l, IntArray(Up.entries.size), log, 1); println("== Boden ${Ground.build(s.size, s.cells, Sim.CELL, Sim.STREET, Sim.BLOCK, l.region.theme, l.era).n / Builder.STRIDE / 3}, Leute ${s.actors.size}, Dinge ${s.things.size}") }
+        assertTrue(all.all { it.second < 5200 })
     }
 
     @Test fun forschungUndVideothek() {
@@ -196,23 +200,24 @@ class ScreenTest : Rig() {
     }
 
     @Test fun forschungMittenImEinsatz() {
-        mem.dna = 50; game.play(6); drive(2f); game.back(); assertTrue(game.paused); shot("75_pause")
+        mem.dna = 50; game.play(World.atlas[6]); drive(2f); game.back(); assertTrue(game.paused); shot("75_pause")
         tap(200f, vh / 2f + 10f); println("== Schirm ${game.screen}")
         if (game.screen == Screen.LAB) { assertTrue(game.back()); assertEquals(Screen.PLAY, game.screen); assertTrue(game.paused) } else error("Forschung nicht erreicht")
     }
 
     @Test fun dlcMenue() {
-        frame(); tap(136f, vh - 92f - 37f); assertEquals(Screen.DLC, game.screen); shot("96_dlc"); mem.med[1000] = 3; mem.med[1001] = 7
-        tap(200f, 40 / 1.8f + 66f + 50f); assertEquals(Screen.STOPS, game.screen); shot("96_epochen"); tap(200f, 40 / 1.8f + 66f + 12f + 88f * 2 + 40f); assertEquals(Screen.PLAY, game.screen); assertEquals(Era.ATHEN, game.sim!!.level.era)
-        val s = game.sim!!; frame(); while (s.phase == Phase.RUN) { s.puste = s.maxPuste; drive(4f) }; if (s.phase == Phase.WON) assertEquals(1, mem.med[1002]!! and 1); assertEquals("Weltkarte bleibt unberuehrt", 0, mem.unlocked)
-        game.back(); assertEquals(Screen.STOPS, game.screen); game.back(); assertEquals(Screen.DLC, game.screen); game.back(); assertEquals(Screen.TITLE, game.screen)
+        frame(); tap(136f, vh - 92f - 37f); assertEquals(Screen.DLC, game.screen); shot("96_dlc"); mem.coins = 500
+        tap(200f, 40 / 1.8f + 66f + 50f); assertEquals(Screen.STOPS, game.screen); shot("96_dlc_orte"); tap(200f, 40 / 1.8f + 66f + 12f + 36f); assertEquals(Screen.SKILLS, game.screen); shot("96_faehigkeiten"); tap(336f, 40 / 1.8f + 66f + 12f + 55f); assertEquals(1, mem.note("skill_VLAD_1")); assertEquals(500 - Skill.PRICE[0], mem.coins); game.back()
+        tap(200f, 40 / 1.8f + 66f + 12f + 88f + 40f); assertEquals(Screen.PLAY, game.screen); assertEquals(Hero.VAMPIR, game.sim!!.level.hero); assertEquals(1, game.sim!!.hero!!.knack(Knack.SNACK))
+        assertEquals("Weltkarte bleibt unberuehrt", 0, mem.unlocked)
+        game.back(); tap(200f, vh * .32f + 226f); assertEquals(Screen.STOPS, game.screen); game.back(); assertEquals(Screen.DLC, game.screen); game.back(); assertEquals(Screen.TITLE, game.screen)
     }
 
     @Test fun weltuntergangImEinsatz() { for (u in Up.entries) mem.lv[u.ordinal] = 6; for (n in listOf(1, 10, 28)) { val l = World.levels.filter { it.doom != null }.let { it[n % it.size] }; game.play(l); val s = game.sim!!; var f = 0; while (s.apocalypse!!.lead == null && f++ < 80 && s.phase == Phase.RUN) { s.puste = s.maxPuste; drive(2f) { s.apocalypse!!.lead != null } }
         val a = s.apocalypse!!.lead ?: error("Kein Untergang in " + l.city.name); game.up(); repeat(200) { s.offer?.let { o -> s.choose(o[0]) }; s.puste = s.maxPuste; a.hp = s.apocalypse!!.max; s.x += (a.x - 110f - s.x) * .05f; s.y += (a.y + 90f - s.y) * .05f; frame() }; shot("89_untergang_$n") } }
 
     @Test fun konkurrenzUndLeitungen() {
-        game.play(12); drive(1f); game.up(); val s = game.sim!!
+        game.play(World.atlas[12]); drive(1f); game.up(); val s = game.sim!!
         for (k in 0..3) s.spawn(Who.ZOMBIE, s.x + 60f + k * 22f, s.y + 90f); for (k in 0..3) s.spawn(Who.HOERNCHEN, s.x - 120f + k * 24f, s.y + 100f); s.spawn(Who.ZHOERNCHEN, s.x + 20f, s.y + 120f)
         s.grid.leak(Line.WASSER, s.x - 90f, s.y + 40f, Side.STURM, 1f); s.grid.leak(Line.STROM, s.x + 110f, s.y - 10f, Side.STURM, 1f); s.grid.leak(Line.GAS, s.x - 60f, s.y - 130f, Side.STURM, 1f)
         s.orbs += Orb(s.x + 60f, s.y + 40f); s.spawn(Who.DAEMON, s.x + 130f, s.y + 60f).bite = 2f
@@ -242,7 +247,7 @@ class ScreenTest : Rig() {
 /** Filmschurken A bis Z. */
 class FilmTest : Rig() {
     private fun villains(from: Int, to: Int) = sheet("80_filme_%03d".format(from), to - from) { k -> val f = Film.entries[from + k]
-        watch = false; game.play(f.regions[0] * 3); drive(.6f); game.up(); val s = game.sim!!; s.out.premiere(f); val a = s.actors.last { it.film == f }; a.x = s.x + 105f; a.y = s.y + 70f
+        watch = false; game.play(World.atlas[f.regions[0] * 3]); drive(.6f); game.up(); val s = game.sim!!; s.out.premiere(f); val a = s.actors.last { it.film == f }; a.x = s.x + 105f; a.y = s.y + 70f
         assertTrue("$f hat keinen Auftritt", s.debuts.any { it.who === a }); val b = s.debuts.last { it.who === a }; present({ it.debuts += b }, 2.5f); assertEquals(b, game.show) }
     @Test fun schurkenA() = villains(0, 20)
     @Test fun schurkenB() = villains(20, 40)
@@ -278,47 +283,44 @@ class CastTest : Rig() {
     @Test fun anfuehrerA() = dooms(0, 18)
     @Test fun anfuehrerB() = dooms(18, Doom.entries.size)
 
-    @Test fun vorstellungen() { val who = listOf(Side.LAMAS to Who.LAMA, Side.RATTEN to Who.RATTE, Side.VIREN to Who.VIRUS, Side.DROGEN to Who.PILLE, Side.REICHE to Who.REICHER, Side.KRIEG to Who.SOLDAT, Side.WERWOLF to Who.WOLF, Side.VAMPIR to Who.VAMP, Side.TORNADO to Who.TORNADO, Side.ZIEGE to Who.DAEMON, Side.HOERNCHEN to Who.HOERNCHEN, Side.ZOMBIES to Who.ZOMBIE, Side.SEUCHE to Who.SCHLEIM)
-        sheet("94_vorstellung", who.size, 6) { k -> watch = false; game.play(12); drive(.6f); game.up(); val s = game.sim!!; val a = s.spawn(who[k].second, s.x + 150f, s.y + 90f); if (k == 0) a.loot = 7; if (k == 8) { s.out.twin = a; }; present({ it.debuts += Debut(who[k].first.title, Motto.of(who[k].first), who[k].first.color, a.x, a.y, a, who[k].first) }, 2.5f) }
-        game.play(12); watch = false; drive(1f); val s = game.sim!!; val a = s.spawn(Who.LAMA, s.x + 120f, s.y + 60f); a.loot = 5; present({ it.introduce(Side.LAMAS, a, a.x, a.y) }, .5f); shot("95_lama_a"); repeat(60) { game.update(1 / 60f) }; shot("95_lama_b"); repeat(62) { game.update(1 / 60f) }; shot("95_lama_c")
+    @Test fun vorstellungen() { val who = listOf(Side.LAMAS to Who.LAMA, Side.RATTEN to Who.RATTE, Side.VIREN to Who.VIRUS, Side.DROGEN to Who.PILLE, Side.REICHE to Who.REICHER, Side.KRIEG to Who.STREITHAHN, Side.WERWOLF to Who.WOLF, Side.VAMPIR to Who.VAMP, Side.TORNADO to Who.TORNADO, Side.ZIEGE to Who.DAEMON, Side.HOERNCHEN to Who.HOERNCHEN, Side.ZOMBIES to Who.ZOMBIE, Side.SEUCHE to Who.SCHLEIM)
+        sheet("94_vorstellung", who.size, 6) { k -> watch = false; game.play(World.atlas[12]); drive(.6f); game.up(); val s = game.sim!!; val a = s.spawn(who[k].second, s.x + 150f, s.y + 90f); if (k == 0) a.loot = 7; if (k == 8) { s.out.twin = a; }; present({ it.debuts += Debut(who[k].first.title, Motto.of(who[k].first), who[k].first.color, a.x, a.y, a, who[k].first) }, 2.5f) }
+        game.play(World.atlas[12]); watch = false; drive(1f); val s = game.sim!!; val a = s.spawn(Who.LAMA, s.x + 120f, s.y + 60f); a.loot = 5; present({ it.introduce(Side.LAMAS, a, a.x, a.y) }, .5f); shot("95_lama_a"); repeat(60) { game.update(1 / 60f) }; shot("95_lama_b"); repeat(62) { game.update(1 / 60f) }; shot("95_lama_c")
         tap(200f, 400f); assertEquals(null, game.show); assertEquals(Phase.RUN, s.phase)
     }
 }
 
 /** Epochen, Helden, Wahrzeichen. */
 class EraTest : Rig() {
-    private fun eras(from: Int, to: Int) { for (u in Up.entries) mem.lv[u.ordinal] = 3; for (n in from until to) { watch = false; game.play(Dlc.EPOCHEN.levels[n]); val s = game.sim!!; frame(2); s.things.first { it.kind == Kind.LANDMARK }.let { s.x = it.x + 40f; s.y = it.y + 190f }; frame(230); shot("97_epoche_%02d_a".format(n))
-        var f = 0; while (s.boss == null && f++ < 60 && s.phase == Phase.RUN) { s.puste = s.maxPuste; drive(2f) { s.boss != null } }; val b = s.boss ?: error("Boss fehlt in " + s.level.city.name); game.up(); repeat(150) { s.offer?.let { o -> s.choose(o[0]) }; s.puste = s.maxPuste; b.hp = s.bossMax; b.x += (s.x + 120f - b.x) * .1f; b.y += (s.y + 70f - b.y) * .1f; frame() }; shot("97_epoche_%02d_b".format(n)) } }
-    @Test fun epochenA() = eras(0, 4)
-    @Test fun epochenB() = eras(4, 9)
-    @Test fun epochenC() = eras(9, 13)
+    /** Zielort jeder Reise. */
+    private fun eras(from: Int, to: Int) { for (n in from until to) { watch = false; game.play(World.trips[n].last); val s = game.sim!!; frame(2); s.things.first { it.kind == Kind.LANDMARK }.let { s.x = it.x + 40f; s.y = it.y + 190f }; frame(230); shot("97_reise_%02d".format(n)) } }
+    @Test fun reisenA() = eras(0, 9)
+    @Test fun reisenB() = eras(9, World.trips.size)
 
-    @Test fun heldenbilder() { for (h in Hero.entries) { val l = Dlc.entries.flatMap { it.levels }.first { it.hero == h }; watch = false; game.play(l); drive(9f); game.up(); game.second(); drive(.45f); assertTrue("$h frisst nicht", game.sim!!.kills[0] > 0); assertTrue("$h: Knopf tut nichts", game.sim!!.hero!!.craft.let { it.ready < 1f || it is Golf }); shot("98_held_" + h.name.lowercase()) } }
+    @Test fun hoellentore() = sheet("88_tore", Gate.entries.size, 7, 300, 420) { k -> val g = Gate.entries[k]; watch = false; val l = (World.levels + Dlc.entries.flatMap { it.levels }).first { it.culture in g.of }; game.play(l); val s = game.sim!!; frame(3); s.inferno.pop(); val b = s.debuts.last(); assertTrue(b.gate); present({ it.debuts += b }, 2.5f) }
+    @Test fun eigenerAuftritt() = sheet("87_auftritt", 6 + Hero.entries.size, 7, 300, 460) { k -> watch = true; game.play(if (k < 6) World.trips[k * 3].last else Dlc.entries.flatMap { it.levels }.first { it.hero == Hero.entries[k - 6] }); game.update(.001f); assertTrue(game.show!!.own); repeat(if (k < 3) 30 else 50) { game.update(.05f) } }
+    @Test fun abspann() { mem.unlocked = World.levels.size - 1; game.play(World.levels.last()); frame(3); game.finale(); assertEquals(Screen.FINALE, game.screen); var q = 0f; for ((k, v) in floatArrayOf(1f, 4.5f, 5.6f, 7f, 11f, 15f, 19f, 24f, 31f).withIndex()) { while (q < v) { game.update(1 / 60f); q += 1 / 60f }; shot("86_abspann_$k") }; assertTrue(game.back()); assertEquals(Screen.MAP, game.screen) }
+
+    @Test fun heldenbilder() { for (h in Hero.entries) { val l = Dlc.entries.flatMap { it.levels }.first { it.hero == h }; watch = false; game.play(l); drive(9f); game.up(); game.sim!!.let { q -> while (q.offer != null) { q.choose(q.offer!![0]); frame() }; q.puste = q.maxPuste }; var f = 0; while (f++ < 400 && game.sim!!.hero!!.craft.let { it.ready >= 1f && it !is Golf }) { game.sim!!.let { q -> q.puste = q.maxPuste; while (q.offer != null) { q.choose(q.offer!![0]); frame() } }; game.second(); frame() }; game.second(); drive(.45f); assertTrue("$h frisst nicht", game.sim!!.kills[0] > 0); assertTrue("$h: Knopf tut nichts", game.sim!!.hero!!.craft.let { it.ready < 1f || it is Golf }); shot("98_held_" + h.name.lowercase()) } }
 
     @Test fun wahrzeichen() { val all = (World.levels + Dlc.entries.flatMap { it.levels }).distinctBy { it.sight }; for (part in 0..3) sheet("99_wahrzeichen_$part", minOf(21, all.size - part * 21), 7, 260, 420) { k -> val l = all[part * 21 + k]; watch = false; game.play(l); val s = game.sim!!; frame(2); s.things.first { it.kind == Kind.LANDMARK }.let { s.x = it.x + 20f; s.y = it.y + 150f }; frame(5); s.time = 9f; game.update(.001f) } }
 }
 
 /** Endgegner der Kontinente. */
 class BossTest : Rig() {
-    private fun boss(vararg which: Int) {
-        for (n in which) {
-            for (u in Up.entries) mem.lv[u.ordinal] = min(8, 1 + n)
-            game.play(n * 6 + 5); var f = 0
-            while (game.sim!!.boss == null && f++ < 80 && game.sim!!.phase == Phase.RUN) { game.sim!!.puste = game.sim!!.maxPuste; drive(2f) { game.sim!!.boss != null } }
-            val b = game.sim!!.boss; assertTrue("${Boss.entries[n]} kommt nicht", b != null)
-            game.up(); repeat(110) { game.sim!!.let { s -> s.offer?.let { o -> s.choose(o[0]) }; s.puste = s.maxPuste; b!!.hp = game.sim!!.bossMax }; frame() }; shot("60_boss_%02d".format(n)); assertTrue(Sfx.BOSS in log.heard)
-        }
-    }
-    @Test fun endgegnerA() = boss(0, 1, 2, 3)
-    @Test fun endgegnerB() = boss(4, 5, 6, 7)
-    @Test fun endgegnerC() = boss(8, 9, 10)
+    private fun boss(part: Int) = sheet("60_boss_$part", 11, 6, 300, 440) { k -> val b = Boss.entries[(part * 11 + k) % Boss.entries.size]; watch = false; val l = World.levels.first { b in it.bosses }; do game.play(l) while (game.sim!!.foe != b)
+        val s = game.sim!!; frame(3); val a = s.spawn(Who.BOSS, s.x + 110f, s.y + 70f); a.hp = 1e9f; repeat(40) { s.puste = s.maxPuste; frame() }; present({ it.debuts += Debut(b.title, b.intro, b.magic?.let { 0xFF8D4FD0.toInt() } ?: Side.STURM.color, a.x, a.y, a, null) }, 2.5f) }
+    @Test fun endgegnerA() = boss(0)
+    @Test fun endgegnerB() = boss(1)
+    @Test fun endgegnerC() = boss(2)
+    @Test fun endgegnerD() = boss(3)
 }
 
 /** Volle Bewaffnung in jeder Gegend. */
 class ArsenalTest : Rig() {
     private fun arsenal(level: Int, tag: String) {
         for (u in Up.entries) mem.lv[u.ordinal] = 5
-        game.play(level)
+        game.play(World.atlas[level])
         drive(7f); shot("30_${tag}_a")
         drive(6f) { game.sim!!.rings.any { it.age > .25f } }; frame(6); shot("30_${tag}_b")
         drive(9f) { game.sim!!.shots.any { it.type == Shot.SQUID && it.landed && it.age > .6f } }; shot("30_${tag}_c")

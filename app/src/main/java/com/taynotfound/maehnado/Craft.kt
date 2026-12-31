@@ -47,7 +47,7 @@ abstract class Craft(protected val s: Sim, /** Beschriftung des Knopfs. */ val l
 
     fun press() { if (ready < 1f) return; if (act()) { ready = 0f; s.kick = max(s.kick, .5f); s.fx.buzz(20) } else s.fx.sound(Sfx.CLICK, .5f, .6f) }
     fun update(dt: Float) {
-        ready = min(1f, ready + dt / every * (1f + .15f * (s.hero?.special ?: 0)))
+        ready = min(1f, ready + dt / every * (1f + .15f * (s.hero?.special ?: 0) + .2f * (s.hero?.knack(Knack.KNOPF) ?: 0)))
         for (p in props) { p.age += dt; p.spent = max(0f, p.spent - dt) }
         props.removeAll { it.age > it.life }
         if (felled.isNotEmpty()) { val l = felled.toList(); felled.clear(); l.forEach { wrecked(it) } }
@@ -88,7 +88,7 @@ abstract class Craft(protected val s: Sim, /** Beschriftung des Knopfs. */ val l
     companion object {
         fun of(s: Sim, h: Hero): Craft = when (h) {
             Hero.ZOMBIE -> Horde(s); Hero.ZIEGE -> Ram(s); Hero.HOERNCHEN -> Treetops(s); Hero.SEUCHE -> Slime(s); Hero.LAMA -> HatStack(s); Hero.RATTE -> Sewer(s)
-            Hero.VIRUS -> Swarm(s); Hero.PILLE -> Conga(s); Hero.REICHER -> Golf(s); Hero.REITER -> Gallop(s); Hero.WERWOLF -> Moon(s); Hero.VAMPIR -> Night(s)
+            Hero.VIRUS -> Swarm(s); Hero.PILLE -> Conga(s); Hero.REICHER -> Golf(s); Hero.REITER -> Gallop(s); Hero.WERWOLF -> Moon(s); Hero.VAMPIR -> Night(s); Hero.MENSCH -> Rescue(s)
         }
     }
 }
@@ -331,11 +331,11 @@ class Golf(s: Sim) : Craft(s, "Block kaufen", "Fahr an Häuser ran, dann gehöre
 }
 
 /** Krieg, der zweite Reiter: Das Pferd kennt nur Galopp und weite Boegen. */
-class Gallop(s: Sim) : Craft(s, "Attacke!", "Das Pferd bremst ungern: weite Bögen reiten, im Galopp durchs Haus!", 5f) {
-    private var head = -PI.toFloat() / 2; private var pace = 0f; private var charge = 0f; private var trot = 0f
+class Gallop(s: Sim) : Craft(s, "Anstacheln", "Du haust nicht, du hetzt! Reite an Häusern vorbei: Nachbarn geraten aneinander und ziehen beleidigt weg.", 5f) {
+    private var head = -PI.toFloat() / 2; private var pace = 0f; private var charge = 0f; private var trot = 0f; private var gossip = 0f; private val told = HashSet<Thing>()
     override val over get() = true
-    override val note get() = if (charge > 0f) "ATTACKE!" else if (pace > .8f) "Voller Galopp" else ""
-    override fun bite(t: Thing) = .8f + .75f * pace + if (charge > 0f) 1.2f else 0f
+    override val note get() = if (charge > 0f) "DER WAR'S!" else if (s.actors.any { it.who == Who.SOLDAT }) "Zank: " + s.actors.count { it.who == Who.SOLDAT } else ""
+    override fun bite(t: Thing) = .5f + .5f * pace + if (charge > 0f) .8f else 0f
     override fun steer(dt: Float) {
         charge = max(0f, charge - dt)
         if (pushed) {
@@ -348,9 +348,14 @@ class Gallop(s: Sim) : Craft(s, "Attacke!", "Das Pferd bremst ungern: weite Bög
         z = if (charge > 0f) abs(sin(charge * 7f)) * 16f else 0f
     }
     override fun step(dt: Float) {
+        gossip -= dt; if (pace > .35f && gossip <= 0f) home(s.r + 95f) { it.people > 1 && told.add(it) }?.let { gossip = .5f; s.out.incite(it, 1 + (s.hero!!.knack(Knack.WUCHT) + 1) / 2); if (told.size > 14) told.clear() }
         trot -= dt; if (pace > .75f && trot <= 0f) { trot = if (charge > 0f) .14f else .34f; for (k in 0..1) s.bit(Bit.DUST, s.x, s.y, 6f, 0xFFD8C8A0.toInt(), 12f); if (charge > 0f) s.blast(s.x, s.y, s.r + 34f, 11f * s.hpMul) }
     }
-    override fun act(): Boolean { charge = 1.5f; if (pushed) head = atan2(s.jy, s.jx); shoutOut("ATTACKE!"); s.fx.sound(Sfx.HORN); return true }
+    override fun act(): Boolean {
+        charge = 1.1f; if (pushed) head = atan2(s.jy, s.jx); shoutOut("DER WAR'S!"); s.fx.sound(Sfx.HORN); s.rings += Ring(s.x, s.y, 260f)
+        for (t in s.things.filter { it.alive && it.people > 1 && it.kind >= Kind.HOUSE && it.dist(s.x, s.y) < 280f }.take(4)) s.out.incite(t, 1)
+        people(260f) { if (s.luck() < .5f) { it.gone = true; s.spawn(Who.SOLDAT, it.x, it.y).also { q -> q.loot = it.variant % 2; q.timer = 0f } } }; return true
+    }
 }
 
 /** Wolfgang: mal Sachbearbeiter, mal Bestie. Der Mond entscheidet, der Knopf hilft nach. */
@@ -398,4 +403,25 @@ class Night(s: Sim) : Craft(s, "Fledermaus", "Freie Bahn? Du fliegst. Am Haus wi
     }
     override fun act(): Boolean { forced = 1.5f; shoutOut("FLATTERFLATTER!"); s.fx.sound(Sfx.SQUIRREL, .7f, 1.6f); return true }
     private companion object { val YES = listOf("KOMMEN SIE REIN!", "SCHUHE AUS!", "SIND SIE VOM GAS?", "WIR KAUFEN NICHTS. NA GUT.") }
+}
+
+/** Helga rettet statt zu fressen. Der Ventilator scheucht den Maehstrom weg, und er spuckt Leute wieder aus. */
+class Rescue(s: Sim) : Craft(s, "Ventilator", "Lauf an Häuser, alle gehen in den Keller. Knopf: Mähstrom wegpusten, er spuckt Leute aus.", 6f) {
+    var blow = 0f; private set
+    private var safe = 0
+    override val meek get() = true
+    override val note get() = "$safe gerettet"
+    override fun spares(t: Thing) = t.kind < Kind.HOUSE
+    override fun ate(n: Int) { safe += n }
+    override fun bite(t: Thing) = 1.35f
+    override fun step(dt: Float) { blow = max(0f, blow - dt) }
+    override fun wrecked(t: Thing) { if (t.kind >= Kind.HOUSE) s.say(CALLS[(s.luck() * CALLS.size).toInt().coerceAtMost(CALLS.size - 1)], t.x, t.y - 26f, Sim.WHITE, false) }
+    override fun act(): Boolean {
+        blow = 1.2f; shoutOut("PUUUUST!"); s.fx.sound(Sfx.GUST, 1f, 1.3f); s.rings += Ring(s.x, s.y, REACH)
+        for (n in s.actors.indices) { val a = s.actors[n]; val d = hypot(a.x - s.x, a.y - s.y); if (a.gone || d > REACH || a.who.side == null || a.who.side == Side.MENSCHEN) continue
+            val u = max(1f, d); a.frozen = max(a.frozen, 1.6f); a.x = (a.x + (a.x - s.x) / u * 150f).coerceIn(20f, s.size - 20f); a.y = (a.y + (a.y - s.y) / u * 150f).coerceIn(20f, s.size - 20f)
+            if (a.who == Who.TORNADO) { a.frozen = 3f; val k = s.reclaim(Side.TORNADO, 6 + 2 * s.hero!!.special); safe += k; if (k > 0) s.say("$k ZURÜCKGEHOLT!", a.x, a.y - 120f, Sim.YELLOW, true) } }
+        return true
+    }
+    private companion object { const val REACH = 300f; val CALLS = listOf("ALLE UNTEN!", "TÜR ZU, ES ZIEHT!", "HAT WER KEKSE?", "LICHT AUS!", "WER SCHNARCHT DA?", "KATZE IST AUCH DA!") }
 }

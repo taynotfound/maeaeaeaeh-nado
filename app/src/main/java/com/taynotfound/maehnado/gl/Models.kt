@@ -255,6 +255,10 @@ enum class Model(val make: Builder.() -> Unit) {
     DOG({ dog() }), SHEEP({ sheep() }), PIG({ pig() }), HORSE({ horse() }), ELEPHANT({ elephant() }), LION({ lion() }), GIRAFFE({ giraffe() }),
     BASKET({ basket() }), FIRE_HAT({ fireHat() }),
     SUN_DISC({ sunDisc() }), BEARD({ beard() }), LAUREL({ laurel() }), BOLT({ bolt() }), WING_HELM({ wingHelm() }), HAMMER({ hammer() }), BEAK({ beak() }), FEATHERS({ feathers() }),
+    G_ANUBIS({ gear(Gear.ANUBIS) }), G_CAT({ gear(Gear.CAT) }), G_CREST({ gear(Gear.CREST) }), G_FORK({ gear(Gear.FORK) }), G_GRAPES({ gear(Gear.GRAPES) }), G_WANDERER({ gear(Gear.WANDERER) }),
+    G_TRICKSTER({ gear(Gear.TRICKSTER) }), G_REAPER({ gear(Gear.REAPER) }), G_RAIN({ gear(Gear.RAIN) }), G_LIBERTY({ gear(Gear.LIBERTY) }), G_LOCO({ gear(Gear.LOCO) }), G_WORLD({ gear(Gear.WORLD) }), G_SANTA({ gear(Gear.SANTA) }), G_KRAMPUS({ gear(Gear.KRAMPUS) }), G_GOOSE({ gear(Gear.GOOSE) }), G_TRIDENT({ gear(Gear.TRIDENT) }),
+    GATE({ hellgate(com.taynotfound.maehnado.Maw.LOCH) }), IMP({ imp() }), ROOSTER({ rooster() }), TANNE({ tanne() }), SHARD({ shard() }),
+    ACRE({ acre() }), CRYSTAL({ crystalTree() }), MEGAPHONE({ megaphone() }), PAN({ pan() }), HOF({ works(9) }), SPEICHER({ works(10) }), TOEPFEREI({ works(11) }), DENKMAL({ works(12) }),
     GUILLOTINE({ guillotine() }), STAR({ star() }), SLEUTH({ sleuth() }), BULL_HORNS({ bullHorns() }), SCREEN({ screen() }), TUSKS({ tusks() }),
     DOOMLING({ doomling() }), GEAR_0({ doomGear(0) }), GEAR_1({ doomGear(1) }), GEAR_2({ doomGear(2) }), GEAR_3({ doomGear(3) }), GEAR_4({ doomGear(4) }), GEAR_5({ doomGear(5) }), GEAR_6({ doomGear(6) }), GEAR_7({ doomGear(7) }), GEAR_8({ doomGear(8) }), GEAR_9({ doomGear(9) }), GEAR_10({ doomGear(10) }),
     STALL_0({ stall(0) }), STALL_1({ stall(1) }), STALL_2({ stall(2) }), STALL_3({ stall(3) }), STALL_4({ stall(4) }), STALL_5({ stall(5) }), STALL_6({ stall(6) }), STALL_7({ stall(7) }), STALL_8({ stall(8) }),
@@ -265,6 +269,7 @@ enum class Model(val make: Builder.() -> Unit) {
     /** Platzhalter: Die Szene laedt hier das Wahrzeichen des Orts hinein. */
     SIGHT({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
     // Wie das Wahrzeichen: Platzhalter, die Szene laedt Haeuser und Kleidung je Ort
+    LOT_0({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), LOT_1({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), LOT_2({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), LOT_PARK({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
     HOME_0({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), HOME_1({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FLATS({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), HIGHRISE({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
     FIT_0({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_1({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_2({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_3({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_4({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }), FIT_GUARD({ box(-1f, 0f, -1f, 1f, 1f, 1f, W) }),
 
@@ -353,13 +358,18 @@ private fun Builder.fin(x: Float, y: Float, z: Float, h: Float, l: Float, back: 
 
 /** Unveraenderlicher Boden eines Ortes: Platte, Strassen, Gruen, Teiche, Laternen. */
 object Ground {
-    private fun pond(th: Theme) = when (th) { Theme.ICE -> 0xE8FAFF; Theme.HOELLE -> 0xFF7A1F; Theme.SUESS -> 0x7A4526; Theme.MOND -> 0x6E6D79; Theme.MEER -> 0x2F7F96; else -> 0x5CC0E4 }
+    private fun pond(th: Theme) = when (th) { Theme.ICE -> 0xE8FAFF; Theme.HOELLE -> 0xFF7A1F; Theme.SUESS -> 0x7A4526; Theme.MOND -> 0x6E6D79; Theme.MEER -> 0x2F7F96; Theme.VELTHAR -> 0xE86AB0; Theme.WEIHNACHT -> 0xBFE4F2; else -> 0x5CC0E4 }
     const val LIFT = 3f
-    fun build(size: Float, cells: Int, cell: Float, street: Float, block: Float, parks: List<Triple<Float, Float, Boolean>>, th: Theme, era: Era? = null): Builder = Builder().apply {
-        fun mix(a: Int, b: Int, t: Float): Int { var o = 0; for (s in intArrayOf(16, 8, 0)) o = o or (((a shr s and 255) + ((b shr s and 255) - (a shr s and 255)) * t).toInt() shl s); return o }
+    private fun mix(a: Int, b: Int, t: Float): Int { var o = 0; for (s in intArrayOf(16, 8, 0)) o = o or (((a shr s and 255) + ((b shr s and 255) - (a shr s and 255)) * t).toInt() shl s); return o }
+    /** Ein Baugrundstueck. Davon gibt es drei Fassungen und eine mit Teich. */
+    fun lot(n: Int, th: Theme, era: Era?): Builder = Builder().apply {
+        val dirt = era?.wired == false
+        lot(n * 5 + 1, n == 3, th, if (dirt) mix(th.ground, 0xA8947A, .5f) else mix(th.street, 0xFFFFFF, .55f), pond(th), if (!dirt) 2 else if (era != Era.STEINZEIT) 1 else 0, com.taynotfound.maehnado.Sim.BLOCK, LIFT, ::mix)
+    }
+    fun build(size: Float, cells: Int, cell: Float, street: Float, block: Float, th: Theme, era: Era? = null): Builder = Builder().apply {
         // Vor 1888 gibt es weder Asphalt noch Laternen, vor den Autos keine Mittelstreifen
         val dirt = era?.wired == false; val lines = era?.cars != false
-        val road = if (dirt) mix(mix(th.ground, 0xB98A5A, .55f), 0x6A4A30, .25f) else mix(th.street, 0x3A3846, .25f); val curb = if (dirt) mix(th.ground, 0xA8947A, .5f) else mix(th.street, 0xFFFFFF, .55f)
+        val road = if (dirt) mix(mix(th.ground, 0xB98A5A, .55f), 0x6A4A30, .25f) else mix(th.street, 0x3A3846, .25f)
         box(-14f, -26f, -14f, size + 14f, -.4f, size + 14f, mix(th.ground, 0x2A2418, .15f)); box(-14f, -80f, -14f, size + 14f, -26f, size + 14f, 0x7A5238); box(-14f, -130f, -14f, size + 14f, -80f, size + 14f, 0x5B3C2C)
         for (k in 0 until (size / 46f).toInt()) { val x = k * 46f; soft(x, -26f, size + 12f, 25f, 12f + k * 7 % 9, 5f, 4f, mix(th.ground, 0x2A2418, .15f)); ball(x + 13f, -62f - k * 13 % 40, size + 12f, 9f + k % 4 * 3f, 7f, 5f, 0x8D8790, seg = 8, rings = 6) }
         quad(floatArrayOf(0f, 0f, 0f, size, 0f, 0f, size, 0f, size, 0f, 0f, size), road, OWN, 0f, -9f, 0f)
@@ -368,21 +378,6 @@ object Ground {
             val mid = n * cell + street / 2
             if (lines) for (q in 0 until cells) { val s = q * cell + street; var a = s + 22f; while (a < s + block - 34f) { flat(mid - 1.5f, a, mid + 1.5f, a + 16f, .35f, 0xF4EEDF); flat(a, mid - 1.5f, a + 16f, mid + 1.5f, .35f, 0xF4EEDF); a += 34f } }
             if (lines) for (q in 0..cells) for (k in 0..5) { val o = q * cell + 7f + k * 9f; val y = n * cell; if (n > 0) { flat(o, y - 14f, o + 5f, y - 2f, .35f, 0xF4EEDF); flat(y - 14f, o, y - 2f, o + 5f, .35f, 0xF4EEDF) } }
-        }
-        parks.forEachIndexed { idx, (x, z, park) ->
-            val g = if (park) th.patch else th.ground
-            soft(x + block / 2, -1f, z + block / 2, block / 2 + 7f, 3f, block / 2 + 7f, 1.6f, curb); soft(x + block / 2, -1f, z + block / 2, block / 2 - 1f, 4f, block / 2 - 1f, 1.6f, g)
-            for (k in 0 until 26) {
-                val q = (k * 7919 + idx * 3571) and 0xFFFF; val px = x + 12f + q % 246; val pz = z + 12f + (q / 246 * 53 + k * 41) % 246
-                when (k % 5) {
-                    0 -> at(px, LIFT, pz) { m.s(1f, .05f, .7f); ball(0f, 0f, 0f, 15f + k % 7, 8f, 15f, mix(g, 0xFFFFFF, .12f), seg = 12, rings = 4) }
-                    1 -> { cyl(px, pz, .5f, .4f, LIFT, LIFT + 4.6f, 0x4E8A3C, seg = 4); ball(px, LIFT + 5.4f, pz, 1.8f, 1.3f, 1.8f, intArrayOf(0xFFD23A, 0xFF6F8F, 0xFFFFFF, 0xB48CFF)[k / 5 % 4], seg = 6, rings = 4) }
-                    2 -> if (th != Theme.ICE) ball(px, LIFT, pz, 3f + k % 3, 2.2f, 2.6f, if (th == Theme.SUESS) intArrayOf(0xE8455A, 0x8FD0C8, 0xFFD23A)[k % 3] else if (th == Theme.HOELLE) 0x2A2028 else 0xA7A1AC, seg = 7, rings = 5)
-                    else -> for (j in -1..1) at(px + j * 1.7f, LIFT, pz) { m.rz(-j * .35f); cyl(0f, 0f, .9f, 0f, 0f, 6.4f, mix(g, 0x1F4A22, .32f), seg = 4) }
-                }
-            }
-            if (park) { at(x + block * .5f, LIFT + .1f, z + block * .52f) { m.s(1f, 1f, .56f); cyl(0f, 0f, 68f, 66f, 0f, 1.4f, 0xE9DDBB, seg = 26); cyl(0f, 0f, 62f, 62f, 1.4f, 1.8f, pond(th), seg = 26); cyl(-14f, -12f, 30f, 30f, 1.8f, 2f, mix(pond(th), 0xFFFFFF, .3f), seg = 20) } }
-            for (k in 0..3) at(x + (if (k % 2 == 0) -3f else block + 3f), 2f, z + (if (k < 2) 20f else block - 20f)) { if (!dirt) with(Model.LAMP) { make() } else if (era != Era.STEINZEIT && k % 3 == 0) { cyl(0f, 0f, 1f, .8f, 0f, 17f, 0x6A4630, seg = 6); cyl(0f, 0f, 1.6f, 2.4f, 17f, 20f, 0x3A3036, seg = 7); cyl(0f, 0f, 1.8f, 0f, 20f, 26f, 0xFFA51F, LIGHT, 6) } }
         }
     }
 }

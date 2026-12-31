@@ -29,7 +29,12 @@ enum class Sight(val title: String) {
     CASINO("Das Casino"), DOM("Der Dom, endlich fertig"), BIGBEN("Die große Uhr"),
     STEINKREIS("Der Steinkreis"), KARNAK("Die Säulenhalle"), PARTHENON("Der Parthenon"), KOLOSSEUM("Das Kolosseum"), STABKIRCHE("Drachenboot und Stabkirche"),
     BAUSTELLE("Der Dom, seit 101 Jahren Baustelle"), TEMPLO("Der große Stufentempel"), BASTILLE("Die Bastille"), CHRYSLER("Der Turm mit der Krone"), BRANDENBURG("Das Brandenburger Tor"),
-    NEO("Das schwebende Rathaus")
+    NEO("Das schwebende Rathaus"),
+    TERMITEN("Der Termitenhügel"), SEQUOIA("Der Mammutbaum"), ZIKKURAT("Die Zikkurat"), KANU("Das große Doppelkanu"), RIESENKOPF("Der steinerne Riesenkopf"), LEUCHTTURM("Der Leuchtturm"), MAUER("Ein Stück der Großen Mauer"), NAZCA("Der Kolibri im Sand"),
+    MOAI("Die Steinköpfe ohne Meinung"), STEINBURG("Die Steinburg ohne Mörtel"), LEHMTURM("Der Lehmturm"), GOLDWAAGE("Die Goldwaage"), OPER("Das Opernhaus"), HOEHLE("Die bemalte Höhle"),
+    WELTENTOR("Das Weltentor"), THRON("Der Thron des Hohen Rats"), WELTHERZ("Das Herz von Velthar"),
+    NEKTAR("Der Nektarbrunnen"), WOLKENHEIM("Der Turm auf der Wolke"), SCHMIEDE("Die Weltenschmiede"),
+    CHRISTBAUM("Der größte Christbaum"), LEBKUCHEN("Das Lebkuchenschloss"), GESCHENKE("Der Geschenketurm"), NUSSKNACKER("Der Nussknacker"), SCHLITTEN("Der Schlitten auf der Rampe"), SCHNEEMANN("Der Schneemann mit Baugenehmigung")
 }
 
 /** Zauber von Goettern und Weltuntergaengen. Er kuendigt sich mit einem Ring am Boden an. */
@@ -78,33 +83,36 @@ enum class Doom(val title: String, val intro: String, val gone: String, val form
     DREIBEIN("Dreibeiner vom Mars", "ULLA! Habt ihr Schnupfen?", "HATSCHI. Oh nein.", Form.DREIBEIN, Magic.FEUER, 0xFFB8C0C4),
     AFFE("Affe auf Turmsuche", "Welcher ist der höchste?", "Höhenangst!", Form.RIESE, Magic.METEOR, 0xFF5A4030),
     KNOPF("Der Rote Knopf", "Wer hat da drauf gesessen?", "War nur die Klospülung.", Form.KOMET, Magic.METEOR, 0xFFD8222A),
-    UPDATE("Updates werden installiert", "Schalten Sie die Welt nicht aus. 3 %.", "Neustart erforderlich.", Form.FENSTER, Magic.BLITZ, 0xFF2F6ED8);
+    UPDATE("Updates werden installiert", "Schalten Sie die Welt nicht aus. 3 %.", "Neustart erforderlich.", Form.FENSTER, Magic.BLITZ, 0xFF2F6ED8),
+    WELTGERICHT("Das Letzte Protokoll", "Punkt eins: Du. Punkt zwei: Kuchen.", "Vertagt auf nie.", Form.RIESE, Magic.BLITZ, 0xFF35C4B8),
+    BESCHERUNG("Die Große Bescherung", "Alle Geschenke. Gleichzeitig. Von oben.", "Umgetauscht.", Form.KOMET, Magic.METEOR, 0xFFD8322A);
     val col = col.toInt()
 }
 
 /** Bauweise einer Epoche. */
 enum class Style { NEU, HUETTE, LEHM, LANGHAUS, FACHWERK }
 
-/** Ein Ort zu einer Zeit. walls und guards: womit die Leute sich wehren. */
-enum class Era(val year: String, val city: String, val joke: String, val theme: Theme, val sight: Sight, val boss: Boss, val doom: Doom, val style: Style,
+/** Ein Zeitalter und sein Reiseziel. gods: Einer davon hat gerade Dienst. on: Kontinent. walls und guards: womit die Leute sich wehren. */
+enum class Era(val year: String, val title: String, val on: Int, val city: String, val joke: String, val theme: Theme, val sight: Sight, val gods: List<Boss>, val doom: Doom, val style: Style,
     val guards: Int, val walls: Int, val twist: String, val shout: String, vararg val sides: Side) {
-    STEINZEIT("10 000 v. Chr.", "Höhlenhausen", "Hier wollte schon mal einer den Stock nicht ziehen.", Theme.ALPINE, Sight.STEINKREIS, Boss.MAMMUT, Doom.EISZEIT, Style.HUETTE, 7, 0, "Alle haben Keulen. Keiner einen Plan.", "KEULE!", Side.RATTEN, Side.ZIEGE),
-    THEBEN("1250 v. Chr.", "Theben", "Sand ist hier Baustoff, Währung und Mittagessen.", Theme.DESERT, Sight.KARNAK, Boss.RA, Doom.APOPHIS, Style.LEHM, 3, 10, "Kleine Sandmauern lenken dich ab. Viele kleine.", "SANDMAUER!", Side.ZOMBIES, Side.SEUCHE),
-    ATHEN("432 v. Chr.", "Athen", "Erst Demokratie, dann Durchzug.", Theme.WARM, Sight.PARTHENON, Boss.ZEUS, Doom.TITANEN, Style.LEHM, 5, 5, "Zeus wirft Blitze. Weg vom gelben Ring!", "PHALANX!", Side.KRIEG, Side.LAMAS),
-    ROM("80 n. Chr.", "Rom", "Alle Wege führen gleich woandershin.", Theme.WARM, Sight.KOLOSSEUM, Boss.JUPITER, Doom.VULKAN, Style.LEHM, 12, 4, "Die Legion steht in Reihe. Und wirft.", "SCHILDKRÖTE!", Side.REICHE, Side.KRIEG),
-    HAITHABU("950", "Haithabu", "Endlich plündert mal jemand die Wikinger.", Theme.ALPINE, Sight.STABKIRCHE, Boss.THOR, Doom.RAGNAROEK, Style.LANGHAUS, 9, 3, "Thor hat einen Hammer. Du bist der Nagel.", "SCHILDWALL!", Side.ZIEGE, Side.KRIEG),
-    KOELN1349("1349", "Köln", "Der Dom ist bald fertig. In 531 Jahren.", Theme.MILD, Sight.BAUSTELLE, Boss.PESTDOKTOR, Doom.PEST, Style.FACHWERK, 5, 6, "Die Seuche hat Heimvorteil. Bader hilft nicht.", "STADTMAUER!", Side.SEUCHE, Side.RATTEN),
-    TENOCHTITLAN("1500", "Tenochtitlan", "Stadt im See. Praktisch zum Abwaschen.", Theme.WARM, Sight.TEMPLO, Boss.FEDERSCHLANGE, Doom.SONNE5, Style.LEHM, 8, 5, "Die Sonne braucht Hilfe. Du nicht.", "DAMM ZU!", Side.ZIEGE, Side.HOERNCHEN),
-    PARIS1789("1789", "Paris", "Sollen sie doch Wind essen.", Theme.MILD, Sight.BASTILLE, Boss.GUILLOTINE, Doom.SINTFLUT, Style.FACHWERK, 11, 9, "Barrikaden! Das Volk übt schon mal.", "BARRIKADE!", Side.REICHE, Side.KRIEG),
-    DODGE1876("1876", "Dodge City", "Zwölf Uhr mittags. Du bist pünktlich.", Theme.DESERT, Sight.SALOON, Boss.SHERIFF, Doom.GEISTER, Style.LANGHAUS, 9, 3, "Alle schießen zuerst. Und daneben.", "WAGENBURG!", Side.DROGEN, Side.HOERNCHEN),
-    LONDON1888("1888", "London", "Nebel, Tee und ein sehr großer Verdächtiger.", Theme.MILD, Sight.BIGBEN, Boss.DETEKTIV, Doom.DREIBEIN, Style.FACHWERK, 6, 5, "Gaslaternen überall. Bumm überall.", "ABSPERREN!", Side.WERWOLF, Side.RATTEN),
-    NEWYORK1929("1929", "New York", "Die Kurse fallen. Die Häuser auch.", Theme.MILD, Sight.CHRYSLER, Boss.BULLE, Doom.AFFE, Style.NEU, 6, 4, "Alles fällt. Nur der Golfball nicht.", "GOLDBARREN!", Side.REICHE, Side.DROGEN),
-    BERLIN1989("1989", "Berlin", "Ausnahmsweise wollen alle, dass du durchbrichst.", Theme.MILD, Sight.BRANDENBURG, Boss.GRENZER, Doom.KNOPF, Style.NEU, 6, 13, "Die Mauer. Diesmal wirklich eine.", "MAUER!", Side.DROGEN, Side.KRIEG),
-    NEOBOTTROP("2999", "Neo-Bottrop", "Hier parkt heute keiner mehr. Autos fliegen.", Theme.MOND, Sight.NEO, Boss.KI, Doom.UPDATE, Style.NEU, 7, 7, "Kraftfelder statt Sand. Prallt schöner ab.", "KRAFTFELD!", Side.VIREN, Side.HOERNCHEN);
+    STEINZEIT("10 000 v. Chr.", "Steinzeit", 0, "Höhlenhausen", "Hier wollte schon mal einer den Stock nicht ziehen.", Theme.ALPINE, Sight.HOEHLE, listOf(Boss.MAMMUT, Boss.FEUER, Boss.HOEHLENBAER), Doom.EISZEIT, Style.HUETTE, 7, 0, "Alle haben Keulen. Keiner einen Plan.", "KEULE!", Side.RATTEN, Side.ZIEGE),
+    THEBEN("1250 v. Chr.", "Reich am Nil", 3, "Theben", "Sand ist hier Baustoff, Währung und Mittagessen.", Theme.DESERT, Sight.KARNAK, listOf(Boss.RA, Boss.ANUBIS, Boss.BASTET), Doom.APOPHIS, Style.LEHM, 3, 10, "Kleine Sandmauern lenken dich ab. Viele kleine.", "SANDMAUER!", Side.ZOMBIES, Side.SEUCHE),
+    ATHEN("432 v. Chr.", "Antikes Griechenland", 0, "Athen", "Erst Demokratie, dann Durchzug.", Theme.WARM, Sight.PARTHENON, listOf(Boss.ZEUS, Boss.ATHENE, Boss.HADES), Doom.TITANEN, Style.LEHM, 5, 5, "Der Olymp zaubert. Weg vom leuchtenden Ring!", "PHALANX!", Side.KRIEG, Side.LAMAS),
+    ROM("80 n. Chr.", "Römisches Reich", 0, "Rom", "Alle Wege führen gleich woandershin.", Theme.WARM, Sight.KOLOSSEUM, listOf(Boss.JUPITER, Boss.MARS, Boss.BACCHUS), Doom.VULKAN, Style.LEHM, 12, 4, "Die Legion steht in Reihe. Und wirft.", "SCHILDKRÖTE!", Side.REICHE, Side.KRIEG),
+    HAITHABU("950", "Wikingerzeit", 0, "Haithabu", "Endlich plündert mal jemand die Wikinger.", Theme.ALPINE, Sight.STABKIRCHE, listOf(Boss.THOR, Boss.ODIN, Boss.LOKI), Doom.RAGNAROEK, Style.LANGHAUS, 9, 3, "Lange Boote, kurze Zündschnur.", "SCHILDWALL!", Side.ZIEGE, Side.KRIEG),
+    KOELN1349("1349", "Mittelalter", 0, "Köln", "Der Dom ist bald fertig. In 531 Jahren.", Theme.MILD, Sight.BAUSTELLE, listOf(Boss.PESTDOKTOR, Boss.GEVATTER), Doom.PEST, Style.FACHWERK, 5, 6, "Die Seuche hat Heimvorteil. Bader hilft nicht.", "STADTMAUER!", Side.SEUCHE, Side.RATTEN),
+    TENOCHTITLAN("1500", "Zeit der Entdecker", 1, "Tenochtitlan", "Stadt im See. Praktisch zum Abwaschen.", Theme.WARM, Sight.TEMPLO, listOf(Boss.FEDERSCHLANGE, Boss.REGENGOTT), Doom.SONNE5, Style.LEHM, 8, 5, "Die Sonne braucht Hilfe. Du nicht.", "DAMM ZU!", Side.ZIEGE, Side.HOERNCHEN),
+    PARIS1789("1789", "Revolution", 0, "Paris", "Sollen sie doch Wind essen.", Theme.MILD, Sight.BASTILLE, listOf(Boss.GUILLOTINE, Boss.VERNUNFT), Doom.SINTFLUT, Style.FACHWERK, 11, 9, "Barrikaden! Das Volk übt schon mal.", "BARRIKADE!", Side.REICHE, Side.KRIEG),
+    DODGE1876("1876", "Wilder Westen", 1, "Dodge City", "Zwölf Uhr mittags. Du bist pünktlich.", Theme.DESERT, Sight.SALOON, listOf(Boss.SHERIFF, Boss.DAMPFLOK), Doom.GEISTER, Style.LANGHAUS, 9, 3, "Alle schießen zuerst. Und daneben.", "WAGENBURG!", Side.DROGEN, Side.HOERNCHEN),
+    LONDON1888("1888", "Dampfzeitalter", 0, "London", "Nebel, Tee und ein sehr großer Verdächtiger.", Theme.MILD, Sight.BIGBEN, listOf(Boss.DETEKTIV, Boss.MAJESTAET), Doom.DREIBEIN, Style.FACHWERK, 6, 5, "Gaslaternen überall. Bumm überall.", "ABSPERREN!", Side.WERWOLF, Side.RATTEN),
+    NEWYORK1929("1929", "Goldene Zwanziger, letzter Tag", 1, "New York", "Die Kurse fallen. Die Häuser auch.", Theme.MILD, Sight.CHRYSLER, listOf(Boss.BULLE, Boss.BOERSENBAER), Doom.AFFE, Style.NEU, 6, 4, "Alles fällt. Nur der Golfball nicht.", "GOLDBARREN!", Side.REICHE, Side.DROGEN),
+    BERLIN1989("1989", "Wendezeit", 0, "Berlin", "Ausnahmsweise wollen alle, dass du durchbrichst.", Theme.MILD, Sight.BRANDENBURG, listOf(Boss.GRENZER, Boss.ZWEITAKTER), Doom.KNOPF, Style.NEU, 6, 13, "Die Mauer. Diesmal wirklich eine.", "MAUER!", Side.DROGEN, Side.KRIEG),
+    NEOBOTTROP("2999", "Übermorgen", 0, "Neo-Bottrop", "Hier parkt heute keiner mehr. Autos fliegen.", Theme.MOND, Sight.NEO, listOf(Boss.KI, Boss.WOLKE), Doom.UPDATE, Style.NEU, 7, 7, "Kraftfelder statt Sand. Prallt schöner ab.", "KRAFTFELD!", Side.VIREN, Side.HOERNCHEN),
+    VELTHAR("Jenseits der Zeit", "Welt der Götter", 0, "Herz von Velthar", "Bitte nicht anfassen. Zu spät.", Theme.VELTHAR, Sight.WELTHERZ, listOf(Boss.VELTHAR), Doom.WELTGERICHT, Style.LEHM, 9, 7, "Wenn diese Welt fällt, fallen alle Götter.", "BANNKREIS!", Side.ZIEGE, Side.WERWOLF, Side.VAMPIR);
     /** Leitungen und Autos gibt es erst spaeter. */
-    val wired get() = this >= LONDON1888
-    val cars get() = this >= NEWYORK1929
-    val old get() = this < LONDON1888
+    val wired get() = this >= LONDON1888 && this != VELTHAR
+    val cars get() = this >= NEWYORK1929 && this != VELTHAR
+    val old get() = this < LONDON1888 || this == VELTHAR
 }
 
 /** Spielfiguren der DLCs. Jede hat ihre eigene Handhabung, siehe Craft.kt. */
@@ -118,16 +126,17 @@ enum class Hero(val side: Side, val name1: String, val energy: String, val fury:
     VIRUS(Side.VIREN, "Virus Nr. 1", "Wirtszellen", "Mutation", "TEILUNG!", true, 5f),
     PILLE(Side.DROGEN, "DJ Drops", "Bass", "Afterhour", "DROP!", true, 5.5f),
     REICHER(Side.REICHE, "Thorben-Chad", "Smoothie", "Kaufrausch", "ABSCHLAG!", true, 5f),
-    REITER(Side.KRIEG, "Krieg, der zweite Reiter", "Zorn", "Trommelfeuer", "FEUER FREI!", false, 5f),
+    REITER(Side.KRIEG, "Krieg, der zweite Reiter", "Zorn", "Großer Krach", "WER HAT ANGEFANGEN?", false, 5f),
     WERWOLF(Side.WERWOLF, "Wolfgang", "Mondlicht", "Vollmond", "AUUUUUH!", false, 6f),
-    VAMPIR(Side.VAMPIR, "Vlad, Baujahr 1431", "Blutorangensaft", "Mitternacht", "FLEDERMÄUSE!", true, 5f)
+    VAMPIR(Side.VAMPIR, "Vlad, Baujahr 1431", "Blutorangensaft", "Mitternacht", "FLEDERMÄUSE!", true, 5f),
+    /** Die Gegenseite: Wer hier im Haus verschwindet, sitzt im Keller und ist gerettet. */
+    MENSCH(Side.MENSCHEN, "Helga, Hausmeisterin", "Filterkaffee", "Überstunden", "RUNTER MIT EUCH!", true, 5f)
 }
 
 /** Station eines DLCs. */
-class Stop(val name: String, val joke: String, val sight: Sight, val theme: Theme, val hero: Hero? = null, val era: Era? = null)
+class Stop(val name: String, val joke: String, val sight: Sight, val theme: Theme, val hero: Hero? = null)
 
 enum class Dlc(val title: String, val blurb: String, val side: Side, vararg val stops: Stop) {
-    EPOCHEN("Sturm der Jahrhunderte", "Du, 13 Epochen, lauter schlecht gelaunte Götter", Side.STURM, *Era.entries.map { Stop(it.city, it.joke, it.sight, it.theme, era = it) }.toTypedArray()),
     SUPERNATURAL("Supernatürlich", "Abwechselnd Werwolf und Vampir. Sie mögen sich nicht.", Side.VAMPIR,
         Stop("Bran", "Knoblauch steht auf der Karte. Du auch.", Sight.BRAN, Theme.ALPINE, Hero.VAMPIR), Stop("Innsbruck", "Vollmond über der Bergrettung.", Sight.GOLDDACH, Theme.ALPINE, Hero.WERWOLF),
         Stop("London", "Nur echt mit Umhang und Nebel.", Sight.BIGBEN, Theme.MILD, Hero.VAMPIR), Stop("Paris", "Stadt der Liebe. Und der Flöhe.", Sight.EIFFEL, Theme.MILD, Hero.WERWOLF),
@@ -159,16 +168,17 @@ enum class Dlc(val title: String, val blurb: String, val side: Side, vararg val 
     REICHE("Mietwahnsinn", "Kauf die Stadt. Mach Golfplatz draus.", Side.REICHE, *hero(Hero.REICHER,
         Stop("Monaco", "Hier bist du der Arme. Ändere das.", Sight.CASINO, Theme.WARM), Stop("Zermatt", "Der Berg kostet jetzt Eintritt.", Sight.MATTERHORN, Theme.ALPINE), Stop("Berlin", "Einzimmerwohnung, 4800 kalt.", Sight.FERNSEHTURM, Theme.MILD),
         Stop("Kapstadt", "Meerblick gekauft. Meer auch.", Sight.TAFELBERG, Theme.WARM), Stop("New York", "Luft über der Stadt: auch deine.", Sight.FREIHEIT, Theme.MILD))),
-    KRIEG("Vorgartenkrieg", "Es ging um einen Zaun. Jetzt reitest du.", Side.KRIEG, *hero(Hero.REITER,
+    KRIEG("Vorgartenkrieg", "Du haust nicht. Du hetzt. Den Rest machen die Nachbarn.", Side.KRIEG, *hero(Hero.REITER,
         Stop("Wanne-Eickel", "Wanne gegen Eickel. Seit 1926.", Sight.CRANGE, Theme.MILD), Stop("Dodge City", "Diese Stadt ist zu klein für alle.", Sight.SALOON, Theme.DESERT), Stop("Luxor", "Ramses hat das schon mal gewonnen. Sagt er.", Sight.LUXOR, Theme.DESERT),
-        Stop("Athen", "Wegen einer Frau? Wegen eines Parkplatzes!", Sight.PARTHENON, Theme.WARM), Stop("Rom", "Ave. Die Totgeweihten grüßen zurück.", Sight.KOLOSSEUM, Theme.WARM)));
+        Stop("Athen", "Wegen einer Frau? Wegen eines Parkplatzes!", Sight.PARTHENON, Theme.WARM), Stop("Rom", "Ave. Die Totgeweihten grüßen zurück.", Sight.KOLOSSEUM, Theme.WARM))),
+    MENSCHEN("Die Menschen schlagen zurück", "Diesmal rettest du sie. Mit Kaffee und Ventilator.", Side.MENSCHEN, *hero(Hero.MENSCH,
+        Stop("Bottrop", "Kellerschlüssel? Hängt am Brett.", Sight.TETRAEDER, Theme.MILD), Stop("Garmisch", "Alle in den Luftschutzstadl. Auch die Kuh.", Sight.SCHANZE, Theme.ALPINE), Stop("Hamburg", "Keller unter Wasser. Dann eben Bunker.", Sight.LEUCHTTURM, Theme.MILD),
+        Stop("New York", "Acht Millionen Leute, ein Schlüsselbund.", Sight.FREIHEIT, Theme.MILD), Stop("Tokio", "Alle stehen schon an. Ordentlich.", Sight.TOKYOTOWER, Theme.MILD)));
 
     val levels: List<Level> by lazy {
         val c = Continent(title)
         stops.mapIndexed { k, s ->
-            // Epochen beginnen gemuetlich, enden aber dort, wo die Weltkarte haerter wird
-            val hard = if (this == EPOCHEN) 3 + k * 2 + k / 3 else 3 + k * 4
-            Level(hard, City(s.name, s.joke), Region(s.era?.year ?: title, s.era?.twist ?: blurb, s.theme), c, s.sight, s.era?.doom ?: if (k == stops.size - 1) Doom.entries[(ordinal * 5) % 22] else null, s.era?.boss, this, k, s.hero, s.era)
+            Level(3 + k * 4, City(s.name, s.joke), Region(title, blurb, s.theme), c, s.sight, if (k == stops.size - 1) Doom.entries[(ordinal + 1) * 5 % 22] else null, emptyList(), this, k, s.hero)
         }
     }
 }

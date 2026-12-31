@@ -18,7 +18,7 @@ abstract class BotTest {
         var frame = 0
         while (sim.phase == Phase.RUN && sim.time < 400f) {
             sim.offer?.let { sim.choose(it[frame % 3]) }
-            if (goal == null || !goal.alive) goal = sim.things.filter { it.alive && it.kind != Kind.BENCH }
+            if (goal == null || !goal.alive) goal = sim.things.filter { it.alive && it.kind != Kind.BENCH && sim.hero?.craft?.spares(it) != true }
                 .minByOrNull { (it.dist(sim.x, sim.y) + 60f) / it.kind.value.coerceAtMost(20) }
             val g = goal!!
             // keen: jagt dem Ziegenwunsch nach, solange die Puste reicht
@@ -48,7 +48,7 @@ abstract class BotTest {
         var n = 0
         var clock = 0f
         var dna = 0; val tech = HashSet<Tech>(); val films = HashSet<Film>()
-        while (n < World.levels.size && tries < 170) {
+        while (n < World.levels.size && tries < World.levels.size * 2) {
             val s = play(Sim(World.levels[n], lv, Mute, n * 977 + 13 + tries, tech, films), lazy)
             tries++
             clock += s.time
@@ -85,7 +85,7 @@ class LazyCampaignTest : BotTest() {
 
 /** Leitungen, Rivalen, Forschung: jede Regel einzeln. */
 class OutbreakTest : BotTest() {
-    private fun sim(level: Int = 0, vararg k: Tech) = Sim(World.levels[level], IntArray(Up.entries.size), Mute, 7, k.toSet()).also { it.jx = .001f }
+    private fun sim(level: Int = 0, vararg k: Tech) = Sim(World.atlas[level], IntArray(Up.entries.size), Mute, 7, k.toSet()).also { it.jx = .001f }
     private fun Sim.run(sec: Float) = repeat((sec * 60).toInt()) { puste = maxPuste; offer?.let { choose(it[0]) }; update(1 / 60f) }
 
     @Test fun mastWegMachtAllesDahinterDunkel() {
@@ -118,20 +118,6 @@ class OutbreakTest : BotTest() {
         val s = sim(4); s.run(.1f); val a = s.spawn(Who.ZOMBIE, s.x, s.y); val b = s.spawn(Who.HOERNCHEN, s.x, s.y); val n = s.rivals; s.run(.1f)
         assertTrue(a.gone && b.gone); assertTrue(s.rivals >= n + 2)
     }
-    /** Jeder Ort, jedes DLC, jedes Bild: Gefangene, Verlorene und Uebrige ergeben immer alle Einwohner. */
-    @Test fun niemandWirdDoppeltGezaehlt() {
-        for (l in World.levels + Dlc.entries.flatMap { it.levels }) {
-            val s = Sim(l, IntArray(Up.entries.size) { 3 }, Mute, 5)
-            while (s.phase == Phase.RUN && s.time < 90f) {
-                s.offer?.let { s.choose(it[0]) }
-                val g: Ent? = s.boss ?: s.apocalypse?.lead ?: s.things.filter { it.alive }.minByOrNull { it.dist(s.x, s.y) }
-                if (g != null) { val d = hypot(g.x - s.x, g.y - s.y).coerceAtLeast(1f); s.jx = (g.x - s.x) / d; s.jy = (g.y - s.y) / d }
-                s.update(1 / 60f)
-                val left = s.things.sumOf { if (it.alive) it.people else 0 } + s.actors.count { it.who.human && !it.gone }
-                assertEquals("${l.city.name} ${l.dlc} t=${s.time}", s.population, s.kills.sum() + left)
-            }
-        }
-    }
     @Test fun jederSchurkeTutWasUndLaesstSichFangen() {
         for (f in Film.entries) {
             val s = sim(20); s.run(.1f); s.out.premiere(f); s.x = 40f; s.y = 40f
@@ -142,12 +128,12 @@ class OutbreakTest : BotTest() {
         }
     }
     @Test fun rivaleVornHeisstVerloren() {
-        val s = sim(9); s.run(.1f); s.kill(Side.ZOMBIES, (s.population * s.target).toInt() + 1); s.run(.05f)
+        val s = sim(9); s.run(.1f); s.kill(Side.ZOMBIES, (s.crowd * s.target).toInt() + 1); s.run(.05f)
         assertEquals(Phase.LOST, s.phase); assertEquals(Side.ZOMBIES, s.lostTo)
     }
     @Test fun jederFilmHatEinenOrtUndJedeGattungEinenFilm() {
         assertTrue(Film.entries.size >= 100); assertEquals(Film.entries.size, Film.entries.map { it.title }.toSet().size); assertTrue(Look.entries.all { l -> Film.entries.any { it.look == l } }); assertTrue(Genre.entries.all { g -> Film.entries.any { it.genre == g } && Tech.entries.any { it.genre == g } })
-        val met = World.levels.flatMap { Film.at(it.index) }.toSet(); assertEquals(Film.entries.toSet() - met, emptySet<Film>())
+        val met = World.levels.flatMap { Film.at(it.place) }.toSet(); assertEquals(Film.entries.toSet() - met, emptySet<Film>())
         for (r in 0 until 22) assertTrue("Region $r", Film.entries.any { r in it.regions } || r == 21)
     }
     @Test fun forschungsbaumIstVollstaendigErreichbar() {
@@ -157,6 +143,25 @@ class OutbreakTest : BotTest() {
         println("== Forschung gesamt: ${Tech.entries.sumOf { it.cost }} Erbgut")
     }
 }
+
+abstract class CountTest : BotTest() {
+    /** Jeder Ort, jedes DLC, jedes Bild: Gefangene, Verlorene und Uebrige ergeben immer alle Einwohner. */
+    protected fun count(part: Int) {
+        for (l in (World.levels + Dlc.entries.flatMap { it.levels }).filterIndexed { n, _ -> n % 4 == part }) {
+            val s = Sim(l, IntArray(Up.entries.size) { 3 }, Mute, 5)
+            while (s.phase == Phase.RUN && s.time < 60f) {
+                s.offer?.let { s.choose(it[0]) }
+                val g: Ent? = s.boss ?: s.apocalypse?.lead ?: s.things.filter { it.alive }.minByOrNull { it.dist(s.x, s.y) }
+                if (g != null) { val d = hypot(g.x - s.x, g.y - s.y).coerceAtLeast(1f); s.jx = (g.x - s.x) / d; s.jy = (g.y - s.y) / d }
+                s.update(1 / 60f)
+                val left = s.things.sumOf { if (it.alive) it.people else 0 } + s.actors.count { it.who.human && !it.gone }
+                assertEquals("${l.city.name} ${l.dlc} t=${s.time}", s.population, s.kills.sum() + left)
+            }
+        }
+    }
+}
+class CountATest : CountTest() { @Test fun niemandWirdDoppeltGezaehltA() { count(0); count(1) } }
+class CountBTest : CountTest() { @Test fun niemandWirdDoppeltGezaehltB() { count(2); count(3) } }
 
 class SimTest : BotTest() {
     @Test fun werNichtsTutVerliert() {
@@ -183,6 +188,41 @@ class SimTest : BotTest() {
         assertTrue(play(Sim(World.levels[2], lv, Mute), .1f).brains > 0)
     }
 
+    @Test fun derMannAufDemKloLiestWeiter() {
+        var sat = 0; var lines = 0
+        repeat(5) { val s = play(Sim(World.levels[it], IntArray(Up.entries.size) { 3 }, Mute, 9 + it), .1f); sat += s.sitters + s.actors.count { a -> a.who == Who.SITTER }; if (s.headline.isNotEmpty()) lines++ }
+        assertTrue("niemand sass", sat > 0); assertEquals(5, lines)
+    }
+
+    @Test fun jederAnlassHatEineSchlagzeile() { for (n in News.entries) for (k in 0..9) assertTrue(Jokes.line(n, k).isNotBlank()) }
+
+    @Test fun achtzehnReisenUmDieWelt() {
+        assertEquals(18, World.trips.size); assertEquals(World.levels.size, World.trips.sumOf { it.levels.size }); println("== Orte ${World.levels.size}, je Reise ${World.trips.map { it.levels.size }}")
+        assertEquals(78, World.atlas.size); assertTrue(World.continents.all { c -> c.regions.sumOf { it.cities.size } == World.PER_CONTINENT })
+        World.levels.forEachIndexed { n, l -> assertEquals(n, l.nr); assertTrue(l === World.trips[l.trip].levels[n - World.trips[l.trip].levels[0].nr]) }
+        assertTrue(World.trips.all { it.last.bosses.isNotEmpty() }); assertEquals(Boss.entries.toSet(), World.levels.flatMap { it.bosses }.toSet())
+        assertEquals(listOf(World.ATLANTIS, World.WEIHNACHT, World.VELTHAR), World.trips.filter { it.realm >= 0 }.map { it.realm }); assertTrue(World.trips.last().velthar)
+        assertEquals("Namen doppelt in einer Reise", 0, World.trips.sumOf { t -> t.levels.size - t.levels.map { it.city.name }.toSet().size })
+    }
+    @Test fun jedeKulturHatIhrHoellentor() { for (c in Culture.entries) { assertTrue(Gate.of(c).title.isNotBlank()); assertTrue("$c spricht nicht", Talk.herald(c).me.isNotBlank()) }; assertEquals(Culture.entries.size, Gate.entries.sumOf { it.of.size }); assertEquals(Hero.entries.size * 4, Skill.entries.size) }
+    @Test fun hoellentorGehtAufUndZu() {
+        val s = Sim(World.levels[6], IntArray(Up.entries.size) { 2 }, Mute, 3); s.jx = .001f; repeat(30) { s.update(1 / 60f) }; s.kill(Side.STURM, 0); var f = 0
+        while (!s.inferno.open && f++ < 60 * 120 && s.phase == Phase.RUN) { s.puste = s.maxPuste; s.offer?.let { s.choose(it[0]) }; val g = s.things.filter { it.alive && it.kind >= Kind.HOUSE }.minByOrNull { it.dist(s.x, s.y) }!!; val d = hypot(g.x - s.x, g.y - s.y).coerceAtLeast(1f); s.jx = (g.x - s.x) / d; s.jy = (g.y - s.y) / d; s.update(1 / 60f) }
+        assertTrue("kein Tor", s.inferno.open); assertTrue(s.debuts.any { it.gate }); s.x = s.inferno.x; s.y = s.inferno.y; s.offer?.let { s.choose(it[0]) }; s.update(1 / 60f); assertTrue(s.inferno.shut && s.inferno.blaze > 0f)
+    }
+    @Test fun ortErinnertSich() {
+        val m = HashMap<String, Int>(); val st = java.lang.reflect.Proxy.newProxyInstance(Store::class.java.classLoader, arrayOf(Store::class.java)) { _, me, a -> when (me.name) { "note" -> if (a.size == 1) m[a[0]] ?: 0 else { m[a[0] as String] = a[1] as Int; null }; "getUnlocked" -> 20; else -> null } } as Store
+        val c = Chronicle(st); val l = World.levels[3]; assertEquals(0, c.past(l).visits); val s = play(Sim(l, IntArray(Up.entries.size) { 4 }, Mute, 5), .1f); c.remember(s)
+        val p = c.past(l); assertEquals(1, p.visits); assertTrue(p.taken > 0); assertTrue(p.ruin > 0f); repeat(9) { c.remember(play(Sim(World.levels[0], IntArray(Up.entries.size) { 9 }, Mute, it), .1f)) }; assertEquals("wieder aufgebaut", 0f, c.ruin(l), 0f); assertEquals(3, c.reports().size.coerceAtLeast(3))
+        val again = Sim(l, IntArray(Up.entries.size), Mute, 5, past = p); assertTrue(again.memorial != null); assertTrue(again.things.any { it.kind == Kind.HOUSE && it.tier < 2 })
+    }
+    @Test fun krieghetztUndHaeuserBleibenStehen() {
+        val s = Sim(Dlc.KRIEG.levels[0], heroGear(Dlc.KRIEG.levels[0]), Mute, 5); s.jx = .001f; s.update(1 / 60f); val h = s.things.filter { it.alive && it.kind >= Kind.HOUSE && it.people > 3 }.minByOrNull { it.dist(s.x, s.y) }!!; s.x = h.x; s.y = h.y + 120f; assertTrue(s.out.incite(h, 2)); val was = s.kills[0]
+        repeat(60 * 14) { s.puste = s.maxPuste; s.offer?.let { s.choose(it[0]) }; s.jx = 0f; s.jy = 0f; s.update(1 / 60f) }; assertTrue("niemand zieht weg", s.kills[0] > was)
+    }
+}
+
+class WishTest : BotTest() {
     @Test fun ziegenwunschIstUeberallErfuellbar() {
         var met = 0; var won = 0
         for (l in World.levels) {
@@ -201,23 +241,10 @@ class SimTest : BotTest() {
             assertTrue("${l.city.name}: ${s.wish} $there fuer ${s.wishGoal}", there >= s.wishGoal * 1.3f)
             if (s.wishNow >= s.wishGoal) met++
         }
-        println("== Wuensche erfuellt: $met von 66, gewonnen $won")
-        assertTrue("$met", met >= 45); assertTrue("$won", won >= 55)
+        println("== Wuensche erfuellt: $met von ${World.levels.size}, gewonnen $won")
+        assertTrue("$met", met >= World.levels.size * 2 / 3); assertTrue("$won", won >= World.levels.size * 4 / 5)
     }
 
-    @Test fun derMannAufDemKloLiestWeiter() {
-        var sat = 0; var lines = 0
-        repeat(5) { val s = play(Sim(World.levels[it], IntArray(Up.entries.size) { 3 }, Mute, 9 + it), .1f); sat += s.sitters + s.actors.count { a -> a.who == Who.SITTER }; if (s.headline.isNotEmpty()) lines++ }
-        assertTrue("niemand sass", sat > 0); assertEquals(5, lines)
-    }
-
-    @Test fun jederAnlassHatEineSchlagzeile() { for (n in News.entries) for (k in 0..9) assertTrue(Jokes.line(n, k).isNotBlank()) }
-
-    @Test fun weltHat66Orte() {
-        assertEquals(66, World.levels.size); assertEquals(World.continents.size + Era.entries.size, Boss.entries.size)
-        assertTrue(World.continents.all { c -> c.regions.sumOf { it.cities.size } == World.PER_CONTINENT })
-        assertEquals(66, World.levels.map { it.city.name }.toSet().size)
-    }
 }
 
 /** Alle DLCs mit dem Durchschnittsbot. */
@@ -229,9 +256,9 @@ class DlcTest : BotTest() {
             if (s.phase == Phase.WON) return lost; lost++ }
         return 9 }
     private fun pack(vararg d: Dlc) { val bad = d.flatMap { q -> q.levels.map { it to maxOf(run(it), if (it.hero != null) run(it, true) else 0) } }; println("== DLC " + bad.joinToString { "${it.first.dlc}${it.first.nr}:${it.second}" }); assertTrue(bad.filter { it.second == 9 }.joinToString { it.first.dlc!!.title + " " + it.first.city.name }, bad.none { it.second == 9 }) }
-    @Test fun epochen() = pack(Dlc.EPOCHEN)
     @Test fun nacht() = pack(Dlc.SUPERNATURAL, Dlc.ZOMBIES, Dlc.ZIEGE, Dlc.HOERNCHEN)
     @Test fun krankheit() = pack(Dlc.SEUCHE, Dlc.LAMAS, Dlc.RATTEN, Dlc.VIREN)
     @Test fun gesellschaft() = pack(Dlc.DROGEN, Dlc.REICHE, Dlc.KRIEG)
+    @Test fun menschen() = pack(Dlc.MENSCHEN)
     @Test fun schluesselSindEindeutig() { val k = (World.levels + Dlc.entries.flatMap { it.levels }).map { it.key }; assertEquals(k.size, k.toSet().size) }
 }

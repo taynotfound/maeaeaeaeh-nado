@@ -1,7 +1,7 @@
 package com.taynotfound.maehnado
 
 /** Anlaesse, zu denen der Liveticker etwas zu sagen hat. */
-enum class News { START, HOUSE, KIDS, BRAIN, SHARK, SQUID, DIXI, LANDMARK, SITTER, CHAIN, RAGE, LOW, GOATS, TRUCK, CAR, IDLE, OMA, COW, TUBA, BOSS, BOSS_DEAD, DISCO, GIANT, PIZZA, FART, SALE,
+enum class News { GATE, START, HOUSE, KIDS, BRAIN, SHARK, SQUID, DIXI, LANDMARK, SITTER, CHAIN, RAGE, LOW, GOATS, TRUCK, CAR, IDLE, OMA, COW, TUBA, BOSS, BOSS_DEAD, DISCO, GIANT, PIZZA, FART, SALE,
     POWER, WATER, GAS, PUMP, BOOM, FIRE, ZOMBIE, SQUIRREL, ZSQUIRREL, DEMON, PLAGUE, FILM, FULLMOON, VACCINE, SERVICE, NUTS, GRAVES, SHORT, CINEMA, PAPER, BEER,
     LAMA, RAT, VIRUS, PILL, RICH, WAR, WALL, CURSE,
     WOLF, VAMP, TWISTER, DOOM, DOOM_OFF, COUNCIL }
@@ -24,17 +24,30 @@ object Jokes {
     val pill = listOf("UNZ UNZ UNZ!", "Nur eine! Haha. Nein.", "Wer schläft, verliert!", "Drop it! Ihn. Den Kreislauf.", "Afterhour für immer!")
     val rich = listOf("Hier fehlt ein Golfplatz.", "Papa hat ein Boot. Das Boot hat ein Boot.", "Arm? Einfach nicht machen!", "Sorry, bin gerade auf Sylt. Mental.", "Handicap? Ja, Charakter.", "Ist der Smoothie regional?")
     val slime = listOf("BLUBB. Umarmung?", "Ich war mal ein Taschentuch!", "Hände waschen? Womit?", "Ich bin 90 % Rotz, 10 % Gefühl.", "HATSCH… nee, doch nicht.")
-    val soldier = listOf("Für die linke Straßenseite!", "Wer hat angefangen? Egal!", "Mein Zaun! Meiner!", "Rückzug nach vorn!", "Friede? Erst gewinnen!")
+    val soldier = listOf("DU hast gehupt!", "Wer hat angefangen? Egal!", "Mein Zaun! Meiner!", "Gib mir meine Bohrmaschine wieder!", "Und dein Kuchen war trocken!", "Ich grüße dich NIE wieder!")
     val guard = listOf("Bürgerwehr! Zurück!", "Nicht in unserer Straße!", "Mit Bratpfanne und Mut!", "Mehr Sand! MEHR SAND!", "Haltet die Mauer!")
     val wolf = listOf("Auuuu! Tschuldigung. Reflex.", "Wer ist hier der Brave?", "Ich hab Flöhe. Und dich.", "Rasieren lohnt nicht.")
     val vamp = listOf("Darf ich reinkommen? Danke.", "Welche Blutgruppe? Egal.", "Knoblauch? Unhöflich!", "Ich glitzere NICHT.")
-    val citizen = listOf(listOf("Wasser! Frisches Wasser!", "Brunnen läuft. Ich auch."), listOf("Der Nächste bitte! Alle!", "Sagen Sie mal Sturm."), listOf("Brennt's hier? Ja. Überall.", "Eimer voll, Hose auch."), listOf("Rüben! Fast ohne Trümmer!", "Mehr Bürger gebraucht!"))
+    val citizen = listOf(listOf("Wasser! Frisches Wasser!", "Brunnen läuft. Ich auch."), listOf("Der Nächste bitte! Alle!", "Sagen Sie mal Sturm."), listOf("Brennt's hier? Ja. Überall.", "Eimer voll, Hose auch."), listOf("Rüben! Fast ohne Trümmer!", "Mehr Bürger gebraucht!"), listOf("Korn kommt! Platz da!", "Der Esel hat Rücken. Ich bin der Esel."), listOf("Teller! Halten jedem Wind stand! Fast!", "Mit Goldrand. Für die Villa."), listOf("Speicher voll, Magen leer.", "Ich zähle Körner. Wieder von vorn."), listOf("Hier soll es ruhig sein!", "Der Makler sagte: gute Luft.", "Zimmer mit Aussicht. Auf was?"))
+    val imp = listOf("Ist das hier der Kindergeburtstag?", "Chef sagt, ich soll piksen.", "Oben ist es ja NOCH schlimmer!", "Hihi! Seele to go!", "Ich bin nur Praktikant!")
+    val rooster = listOf("Weißt du, was DER gesagt hat?", "Ich will ja nichts sagen, ABER …", "Und das lässt du dir gefallen?", "Der Zaun steht auf DEINER Seite!", "KIKERIKRIEG!")
+    val brigade = listOf("Ruhig bleiben! AAAH!", "Der Schlauch klemmt!", "Keller links, Klo rechts!", "Ich bin freiwillig hier. Glaub ich.")
+    val rescued = listOf("Ich hab Kuchen dabei!", "Ist da unten WLAN?", "Mein Meerschwein kommt mit!", "Endlich sehe ich mal die Nachbarn!", "Danke, Helga!", "Ich hab den Herd an! … Nee, aus.")
+    val duty = listOf("%s bleibt stehen. Ich hab gerade gewischt.", "Kehrwoche in %s. Auch für Wetter.", "In %s hab ich alle Schlüssel. ALLE.")
+    /** Auftritt des eigenen Monsters. */
+    val arrive = listOf("%s? Klingt lecker.", "%s weiß noch nichts von seinem Pech.", "Guten Tag, %s. Es zieht gleich.", "%s hat ein Dach. Noch.", "Nur kurz durch %s. Ganz kurz.")
+    val again = listOf("Da bin ich wieder, %s!", "%s! Ihr habt ja renoviert!", "%s, ich hab was vergessen: den Rest.", "Vermisst, %s?")
+    val legend = listOf("In %s singen sie Lieder über mich.", "%s kennt mich aus dem Geschichtsunterricht.", "Eure Großeltern lassen grüßen, %s.")
+    val memory = listOf("Nicht DER schon wieder!", "Ich hab doch gerade erst gestrichen!", "Letztes Mal hatte ich noch einen Bruder. Und ein Dach.", "Diesmal hab ich Schrauben!", "Er ist zurück! Und dicker!", "Das Denkmal war nett gemeint!", "Mein Therapeut sagte, du kommst nicht wieder!")
+    val saga = listOf("Uropa hat davon erzählt! Keiner hat ihm geglaubt!", "Wie auf dem alten Teppich!", "Die Sage! Sie hat ein Gesicht!", "In der Chronik war er kleiner!")
     val tornado = listOf("DAS IST MEINE STADT!", "Platz da, Kleinvieh!", "Ich hatte mal ein Horn.", "Spürst du den Wind? ICH BIN DER WIND.", "Pups dich weg!")
     val animal = listOf("Fütterungszeit?", "Endlich Ausgang!", "Der Zaun war eh offen.", "Ich bin nur zu Besuch.", "Wer gafft hier wen an?")
     fun noise(v: Int) = listOf("TÖRÖÖ!", "ROAR?", "WUFF!", "OINK!", "GACK!", "WIEHER!")[v % 6]
     val sick = listOf("Hatschi!", "Nur 37,2. Ich sterbe!", "Ist das ansteckend? Hust.", "Hat jemand ein Taschentuch?", "Meine Nase hat Durchfall!")
     /** In Sonderlagen redet man anders. */
     val local = mapOf(
+        Theme.VELTHAR to listOf("Ich bin unsterblich! Dachte ich!", "Wer hat dich denn erschaffen?", "Das melde ich dem Hohen Rat!", "Mein Nektar! Verschüttet!", "Sterbliches Wetter! Hier! Skandal!", "Ich bin der Gott der Fenster! ZU!"),
+        Theme.WEIHNACHT to listOf("Nicht der Baum! NICHT DER BAUM!", "Die Gans ist noch drin!", "Wir schenken uns dieses Jahr nichts!", "Das war die letzte Lichterkette!", "Stille Nacht? HA!", "Kassenbon! Wo ist der Kassenbon?"),
         Theme.MEER to listOf("Blubb!", "Blubb blubb Hausrat!", "Mein Haus ist undicht!", "Wer hat den Stöpsel gezogen?", "Nicht das Aquarium!", "Ich kann gar nicht schwimmen!"),
         Theme.MOND to listOf("Ein kleiner Schritt weg hier!", "Houston, wir haben Wetter!", "Hier GIBT es keinen Wind!", "Wer hat das Fenster aufgemacht?", "Nicht die Fahne!", "Im Weltall hört dich jeder meckern!"),
         Theme.HOELLE to listOf("Endlich Durchzug!", "Hölle, was für ein Wetter!", "Ich war doch immer brav! Fast!", "Der Chef wird kochen!", "Nummer 6.661.204, bitte!", "Ist das noch Strafe oder schon Wetter?"),
@@ -98,7 +111,8 @@ object Jokes {
         News.VIRUS to listOf("Virus hat sich geteilt. Über die Hälfte ist begeistert.", "Seife ausverkauft. Virus erleichtert."),
         News.PILL to listOf("Party läuft seit drei Tagen. Gäste eher nicht mehr.", "Polizei warnt: bunt, klein, saudumm.", "Tanzfläche voll. Notaufnahme auch."),
         News.RICH to listOf("Wohnviertel wird Golfplatz. Loch 1 ist Ihr Bad.", "Schnösel parkt Yacht auf Gehweg.", "Golfwagen überholt Krankenwagen."),
-        News.WAR to listOf("Linke Straßenseite erklärt rechter den Krieg.", "Krieg ausgebrochen. Grund wird nachgereicht.", "Frieden scheitert an Parkplatz."),
+        News.GATE to listOf("Tor zur Hölle geöffnet. Bauamt wurde nicht gefragt.", "Es riecht nach Schwefel. Und nach Eintritt frei.", "Hölle meldet Fachkräfteüberschuss."),
+        News.WAR to listOf("Streithahn gesichtet. Er hat gehört, was SIE gesagt hat.", "Pfannen ausverkauft. Pantoffeln auch.", "Nachbarn reden wieder miteinander. Sehr laut.","Linke Straßenseite erklärt rechter den Krieg.", "Krieg ausgebrochen. Grund wird nachgereicht.", "Frieden scheitert an Parkplatz."),
         News.WALL to listOf("Bürger bauen Sandmauer. Wirbel bedankt sich für Sand.", "Bauhof meldet: Sandkästen leer.", "Freiwillige stapeln Säcke. Und Mut."),
         News.WOLF to listOf("Vollbartträger heult Mond an. Anwohner auch.", "Hundesteuer für Nachbarn gefordert."),
         News.VAMP to listOf("Blasser Herr bittet um Einlass. Und um einen Liter.", "Knoblauch ausverkauft. Pech."),

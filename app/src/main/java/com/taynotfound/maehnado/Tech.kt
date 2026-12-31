@@ -12,11 +12,12 @@ enum class Side(val title: String, val beat: String, val color: Int, vararg val 
     VIREN("Killerviren", "Die Viren haben sich durchgesetzt. Per Zellteilung.", 0xFF4FC79A.toInt(), "Du bist nicht mal ein Lebewesen!", "Kugel mit Komplexen!", "Teil dich doch in Luft auf!"),
     DROGEN("Partypillen", "Die Party ist aus. Alle auch.", 0xFFFF6FC4.toInt(), "Bunt, rund und strunzdumm!", "Von dir wird nicht mal mir schwindlig!", "Verflucht sei dein Bass!"),
     REICHE("Schnösel", "Die Stadt ist jetzt ein Golfplatz. Mit Kleiderordnung.", 0xFF4A86E0.toInt(), "Pulli um die Schultern, nix im Kopf!", "Armselig! Trotz Yacht!", "Möge dein Golfwagen verrecken!"),
-    KRIEG("Krieg", "Die Menschen haben es selbst erledigt. Wie immer.", 0xFF9A2F3A.toInt(), "Ihr macht MEINE Arbeit? Pfuscher!", "Zwei Heere, ein Hirn!", "Verflucht sei jede Trompete!"),
+    KRIEG("Krieg", "Alle zerstritten, alle weggezogen. Dabei hatte ich noch Hunger.", 0xFF9A2F3A.toInt(), "Ihr macht MEINE Arbeit? Pfuscher!", "Vertragt euch! ICH bin hier der Streit!", "Verflucht sei jede Flüstertüte!"),
     WERWOLF("Werwölfe", "Die Werwölfe haben alle gefressen. Und Stöckchen geholt.", 0xFF8A6A50.toInt(), "Sitz! Platz! Verschwinde!", "Du haarst auf meine Stadt!", "Geh Gassi in der Hölle!"),
     VAMPIR("Vampire", "Die Vampire haben ausgetrunken.", 0xFFC2184A.toInt(), "Blasse Zecke im Frack!", "Zahnarzt! ZAHNARZT!", "Möge dein Sarg quietschen!"),
     TORNADO("Mähstrom", "Der Sturm war schneller. Wie immer.", 0xFF7CC8EA.toInt()),
-    APOKALYPSE("Weltuntergang", "Die Welt ist untergegangen. Vor deinem Termin.", 0xFFFF7A2E.toInt(), "Hinten anstellen, ICH war zuerst!", "Weltuntergang? MACH ICH!", "Amateur-Apokalypse!")
+    APOKALYPSE("Weltuntergang", "Die Welt ist untergegangen. Vor deinem Termin.", 0xFFFF7A2E.toInt(), "Hinten anstellen, ICH war zuerst!", "Weltuntergang? MACH ICH!", "Amateur-Apokalypse!"),
+    MENSCHEN("Menschen", "Alle in Sicherheit. Es gibt Erbsensuppe.", 0xFFFF9A2E.toInt())
 }
 
 enum class Branch(val title: String, val note: String) {

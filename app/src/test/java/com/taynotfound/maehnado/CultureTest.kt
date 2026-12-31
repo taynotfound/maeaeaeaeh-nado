@@ -28,7 +28,7 @@ class CultureTest : Rig() {
     private val all = World.levels + Dlc.entries.flatMap { it.levels }
 
     @Test fun jederOrtHatSeineBauweise() {
-        for (l in all) { val c = l.culture; assertTrue("${l.city.name}: Epoche ohne eigene Tracht", l.era == null || c >= Culture.STEINZEIT); assertTrue("${l.city.name}: Epoche in der Gegenwart", l.era != null || c < Culture.STEINZEIT) }
+        for (l in all) { val c = l.culture; assertTrue("${l.city.name}: Epoche ohne eigene Tracht", l.era == null || l.era >= Era.NEWYORK1929 || c >= Culture.STEINZEIT || l.look != null); assertTrue("${l.city.name}: Epoche in der Gegenwart", l.era != null || c < Culture.STEINZEIT || c == Culture.WEIHNACHT || c == Culture.ATLANTIS) }
         for (c in Culture.entries) assertTrue("$c kommt nirgends vor", all.any { it.culture == c })
         for (f in Fit.entries) assertTrue("$f traegt niemand", Culture.entries.any { f in it.fits || f == it.guard })
         fun at(city: String) = all.first { it.city.name == city && it.era == null }.culture

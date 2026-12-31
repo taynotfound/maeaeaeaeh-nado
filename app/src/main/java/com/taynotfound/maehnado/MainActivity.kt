@@ -74,7 +74,7 @@ class MainActivity : Activity() {
 class Prefs(ctx: Context) : Store {
     private val p = ctx.getSharedPreferences("spielstand", Context.MODE_PRIVATE)
     override var coins: Int get() = p.getInt("schrott", 0); set(v) = p.edit().putInt("schrott", v).apply()
-    override var unlocked: Int get() = p.getInt("ort", 0); set(v) = p.edit().putInt("ort", v).apply()
+    override var unlocked: Int get() = p.getInt("reise", -1).let { if (it >= 0) it else p.getInt("ort", 0).let { o -> if (o <= 0) 0 else (o * World.levels.size / 66).coerceIn(1, World.levels.size) } }; set(v) = p.edit().putInt("reise", v).apply()
     override var sound: Boolean get() = p.getBoolean("ton", true); set(v) = p.edit().putBoolean("ton", v).apply()
     override var vibration: Boolean get() = p.getBoolean("vibration", true); set(v) = p.edit().putBoolean("vibration", v).apply()
     override var story: Boolean get() = p.getBoolean("vorgeschichte", false); set(v) = p.edit().putBoolean("vorgeschichte", v).apply()
@@ -85,6 +85,8 @@ class Prefs(ctx: Context) : Store {
     override var dna: Int get() = p.getInt("erbgut", 0); set(v) = p.edit().putInt("erbgut", v).apply()
     override fun tech(t: Tech) = p.getBoolean("tech_${t.name}", false)
     override fun learn(t: Tech) = p.edit().putBoolean("tech_${t.name}", true).apply()
+    override fun note(key: String) = p.getInt("n_$key", 0)
+    override fun note(key: String, v: Int) = p.edit().putInt("n_$key", v).apply()
     override fun film(f: Film) = p.getBoolean("film_${f.name}", false)
     override fun addFilm(f: Film) = p.edit().putBoolean("film_${f.name}", true).apply()
 }

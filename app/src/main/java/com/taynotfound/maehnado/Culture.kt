@@ -40,7 +40,8 @@ enum class Fit(val shirts: IntArray, val legs: Int, val trim: IntArray) {
     ZYLINDER(cols(0xFF2B2E3A, 0xFF4A3F3A, 0xFF3A4650), 0x4A4650, cols(0xFF1D1B26)), TOURNUERE(cols(0xFF5A3A5A, 0xFF2F5A5A, 0xFF7A3A34), 0x2B2430, cols(0xFFE4D8C8, 0xFF2B2430)), BOBBY(cols(0xFF23304A), 0x23283A, cols(0xFF1D2438)),
     FEDORA(cols(0xFF4A4652, 0xFF6A5A4A, 0xFF35405A), 0x35333E, cols(0xFF35333E, 0xFF6A5A4A)), CHARLESTON(cols(0xFF2FA08A, 0xFFD8B04A, 0xFFC2395A), 0xE0AC80, cols(0xFF1D1B26, 0xFFD8B04A)), SCHIEBER(cols(0xFF8A7A5A, 0xFF6A7A8A, 0xFFB0A080), 0x5A4A3A, cols(0xFF6A5A44, 0xFF4A4A54)), WACHTMEISTER(cols(0xFF24406E), 0x1F2E50, cols(0xFF24406E)),
     VOKUHILA(cols(0xFF7FA0C8, 0xFF9FB4CC), 0x8FA8C8, cols(0xFF7A5230, 0xFFD9A441)), BALLONSEIDE(cols(0xFFE84FB0, 0xFF2FC0C0, 0xFFF2D02A), 0x7A4AC0, cols(0xFF2FC0C0, 0xFFF2D02A, 0xFFE84FB0)), GRENZHUT(cols(0xFF7A8468), 0x6A7258, cols(0xFF7A8468)),
-    SILBER(cols(0xFFD5D8E2, 0xFFB8C8E8, 0xFFE8D0F0), 0x9AA0B4, cols(0xFF7FE8FF, 0xFFFF6FD0)), LEUCHTKLEID(cols(0xFF3A3F6A, 0xFF5A3A7A), 0x2B2E4A, cols(0xFF7FE8FF, 0xFFFF6FD0, 0xFFB8FF6A)), ROBOTER(cols(0xFFE8832A), 0x5A5F70, cols(0xFF7FE8FF));
+    SILBER(cols(0xFFD5D8E2, 0xFFB8C8E8, 0xFFE8D0F0), 0x9AA0B4, cols(0xFF7FE8FF, 0xFFFF6FD0)), LEUCHTKLEID(cols(0xFF3A3F6A, 0xFF5A3A7A), 0x2B2E4A, cols(0xFF7FE8FF, 0xFFFF6FD0, 0xFFB8FF6A)), ROBOTER(cols(0xFFE8832A), 0x5A5F70, cols(0xFF7FE8FF)),
+    WICHTEL(cols(0xFF2E7A4A, 0xFFC2392E, 0xFF3F9A5A), 0x7A2A2A, cols(0xFFC2392E, 0xFF2E7A4A, 0xFFF2BE3A)), PULLOVER(cols(0xFFC2392E, 0xFF2F5FA8, 0xFF2E7A4A), 0x3A3240, cols(0xFFF7FBFC, 0xFFFFD23A));
 
     fun shirt(v: Int) = shirts[v / 7 % shirts.size]
     fun trim(v: Int) = trim[v / 11 % trim.size]
@@ -54,7 +55,9 @@ private val EAST = cols(0xFFF0C49A, 0xFFE4B488, 0xFFD8A070)
 private val DEEP = cols(0xFF8A5A3C, 0xFF6A4430, 0xFFA8704A, 0xFFE4B088)
 
 /** Wie eine Gegend zu ihrer Zeit baut und sich anzieht. guard: Kleidung der Wachen, null = wie alle. */
-enum class Culture(val walls: IntArray, val roofs: IntArray, val fits: Array<Fit>, val skins: IntArray = LIGHT, val hair: IntArray = MIXED, val guard: Fit? = null) {
+enum class Culture(val walls: IntArray, val roofs: IntArray, val fits: Array<Fit>, val skins: IntArray = LIGHT, val hair: IntArray = MIXED, val guard: Fit? = null,
+    /** Aeltere Fassung einer Gegend: baut wie diese, nur ohne Beton und Baumarkt. */
+    kin: String? = null) {
     RUHR(cols(0xFFA85A40, 0xFF96503C, 0xFFB86E50, 0xFFE4D8C0), cols(0xFF4A454E, 0xFF6A3A34, 0xFF5B5563), arrayOf(Fit.KUMPEL, Fit.ALLTAG, Fit.SCHAL, Fit.KAPPE, Fit.ALLTAG)),
     ALPEN(cols(0xFFF7F0E2, 0xFFF4E4C4, 0xFFFFFFFF), cols(0xFF6B4330, 0xFF5A3F34, 0xFF7A5038), arrayOf(Fit.LEDERHOSE, Fit.DIRNDL, Fit.ALLTAG, Fit.LEDERHOSE, Fit.MUETZE)),
     KARPATEN(cols(0xFFE8DCC4, 0xFFB98A5E, 0xFFD8C4A0), cols(0xFF4F3A3A, 0xFF5A4636, 0xFF6B4330), arrayOf(Fit.WOLLWESTE, Fit.KOPFTUCH, Fit.WOLLWESTE, Fit.ALLTAG)),
@@ -96,8 +99,21 @@ enum class Culture(val walls: IntArray, val roofs: IntArray, val fits: Array<Fit
     VIKTORIA(cols(0xFF7A4438, 0xFF6A4038, 0xFF8A5A48), cols(0xFF3A3844, 0xFF46424C, 0xFF33363F), arrayOf(Fit.ZYLINDER, Fit.TOURNUERE, Fit.SCHIEBER), guard = Fit.BOBBY),
     ZWANZIGER(cols(0xFF8A5444, 0xFFB08A64, 0xFF7A5A4A, 0xFFC9B090), cols(0xFF4A454E, 0xFF3A4A4A, 0xFF5B5046), arrayOf(Fit.FEDORA, Fit.CHARLESTON, Fit.SCHIEBER), guard = Fit.WACHTMEISTER),
     WENDE(cols(0xFFC9C4B8, 0xFFB8B0A0, 0xFFD8C8A8, 0xFFA8B0B0), cols(0xFF7A6A60, 0xFF6A6A70, 0xFF8A5A4A), arrayOf(Fit.VOKUHILA, Fit.BALLONSEIDE, Fit.VOKUHILA, Fit.ALLTAG), guard = Fit.GRENZHUT),
+    NILDORF(cols(0xFFDDB888, 0xFFC9985E, 0xFFEAD0A4), cols(0xFFB9764A, 0xFFD8B07A, 0xFFC9A070), arrayOf(Fit.GALABIJA, Fit.KOPFTUCH, Fit.GALABIJA), DEEP, SOUTH, kin = "NIL"),
+    FALE(cols(0xFFD8B078, 0xFFC99A60, 0xFFE4C890), cols(0xFFC9A052, 0xFFB08A48, 0xFF9A7A44), arrayOf(Fit.LAVALAVA, Fit.LAVALAVA), TAN, SOUTH, kin = "SUEDSEE"),
+    INKA(cols(0xFFB8804F, 0xFFC9925E, 0xFFA8764A), cols(0xFFC9A052, 0xFFB08A48, 0xFFB8553A), arrayOf(Fit.PONCHO, Fit.PONCHO), TAN, SOUTH, kin = "ANDEN"),
+    SEIDE(cols(0xFFF4EFE2, 0xFFE4D4BC, 0xFFD8C0A0), cols(0xFF3E4450, 0xFF4A5058, 0xFF2F7A5A), arrayOf(Fit.KIMONO, Fit.HANBOK, Fit.REISHUT), EAST, SOUTH, kin = "KOREA"),
+    SIAM(cols(0xFF9A5A38, 0xFFB87A4A, 0xFF8A4A34), cols(0xFFC2502E, 0xFF2F7A5A, 0xFFD8862E), arrayOf(Fit.WICKELROCK, Fit.REISHUT, Fit.WICKELROCK), TAN, SOUTH, kin = "THAI"),
+    KAPHOF(cols(0xFFFFFFFF, 0xFFF4F0E4, 0xFFFAF6EC), cols(0xFF8A6A44, 0xFF6A5644, 0xFF7A5C40), arrayOf(Fit.SONNENHUT, Fit.DOEK, Fit.SIEDLERIN), DEEP, SOUTH, kin = "KAP"),
+    PAMPA(cols(0xFFF4E8D0, 0xFFE8C48A, 0xFF6FA8B8, 0xFFE89A7A), cols(0xFFB05A40, 0xFF9E4B3A, 0xFF8A6A50), arrayOf(Fit.GAUCHO, Fit.SIEDLERIN, Fit.PONCHO), TAN, SOUTH, kin = "LAPLATA"),
+    ALM(cols(0xFFF7F0E2, 0xFFF4E4C4, 0xFFFFFFFF), cols(0xFF6B4330, 0xFF5A3F34, 0xFF7A5038), arrayOf(Fit.LEDERHOSE, Fit.DIRNDL, Fit.WOLLWESTE), kin = "ALPEN"),
+    VELTHAR(cols(0xFFE4DCF8, 0xFFB8A8E8, 0xFF8FD8D0, 0xFFF4D8F0), cols(0xFF35C4B8, 0xFFE86AB0, 0xFFF2BE3A), arrayOf(Fit.CHITON, Fit.LEUCHTKLEID, Fit.TOGA), cols(0xFF9FD8D0, 0xFFB8A8E8, 0xFFF0B8D8), cols(0xFFFFFFFF, 0xFFF2BE3A, 0xFF35C4B8), Fit.ADLER),
+    WEIHNACHT(cols(0xFFB5743E, 0xFFC98A4C, 0xFFA8683A, 0xFFF4E4C4), cols(0xFFC2392E, 0xFF2E7A4A, 0xFFF7FBFC), arrayOf(Fit.WICHTEL, Fit.PULLOVER, Fit.WICHTEL, Fit.MUETZE), guard = Fit.WICHTEL),
     NEO(cols(0xFFE4E8F4, 0xFFC8D0E8, 0xFFF0E0F4), cols(0xFF5A4A9A, 0xFF2F8AA8, 0xFFB04A9A), arrayOf(Fit.SILBER, Fit.LEUCHTKLEID), hair = cols(0xFF7FE8FF, 0xFFFF6FD0, 0xFF2B2430, 0xFFB8FF6A), guard = Fit.ROBOTER);
 
+    /** Was man hier ruft, wenn das Dach abhebt. */
+    val talk: List<String> get() = Talk.of(this)
+    val kin by lazy { kin?.let { valueOf(it) } }
     fun fit(v: Int) = fits[v % fits.size]
     fun skin(v: Int) = skins[v / 3 % skins.size]
     /** Kinder laufen nirgends ohne Hemd herum. */
@@ -108,11 +124,11 @@ enum class Culture(val walls: IntArray, val roofs: IntArray, val fits: Array<Fit
 
     companion object {
         /** Erst die Epoche, dann der Ort, dann die Gegend. */
-        fun of(l: Level): Culture = when (l.era) {
+        fun of(l: Level): Culture = l.look ?: when (l.era) {
             Era.STEINZEIT -> STEINZEIT; Era.THEBEN -> AEGYPTEN; Era.ATHEN -> HELLAS; Era.ROM -> ROM; Era.HAITHABU -> WIKING; Era.KOELN1349 -> MITTELALTER; Era.TENOCHTITLAN -> AZTEKEN
-            Era.PARIS1789 -> REVOLUTION; Era.DODGE1876 -> WESTERN; Era.LONDON1888 -> VIKTORIA; Era.NEWYORK1929 -> ZWANZIGER; Era.BERLIN1989 -> WENDE; Era.NEOBOTTROP -> NEO
+            Era.PARIS1789 -> REVOLUTION; Era.DODGE1876 -> WESTERN; Era.LONDON1888 -> VIKTORIA; Era.NEWYORK1929 -> ZWANZIGER; Era.BERLIN1989 -> WENDE; Era.NEOBOTTROP -> NEO; Era.VELTHAR -> VELTHAR
             null -> when (l.sight) {
-                in Sight.TETRAEDER..Sight.HERKULES -> RUHR
+                in Sight.TETRAEDER..Sight.HERKULES, Sight.LEUCHTTURM -> RUHR
                 in Sight.SCHANZE..Sight.MATTERHORN -> ALPEN
                 in Sight.SALOON..Sight.BRUECKE -> PRAERIE
                 Sight.CUSTOM, Sight.FREIHEIT -> OSTKUESTE; Sight.ARTDECO -> MIAMI
@@ -126,7 +142,7 @@ enum class Culture(val walls: IntArray, val roofs: IntArray, val fits: Array<Fit
                 in Sight.UHRAPIA..Sight.SKYTOWER -> SUEDSEE
                 Sight.BIGBEN -> LONDON; Sight.EIFFEL -> PARIS; Sight.FERNSEHTURM -> BERLIN; Sight.DOM, Sight.HAMELN -> RHEIN; Sight.BRAN -> KARPATEN
                 Sight.CASINO, Sight.PARTHENON, Sight.KOLOSSEUM -> RIVIERA
-                else -> when (l.region.theme) { Theme.ICE -> EIS; Theme.MEER -> ATLANTIS; Theme.MOND -> MOND; Theme.HOELLE -> HOELLE; Theme.SUESS -> ZUCKER; else -> error("Kein Baustil fuer ${l.city.name}") }
+                else -> when (l.region.theme) { Theme.ICE -> EIS; Theme.MEER -> ATLANTIS; Theme.MOND -> MOND; Theme.HOELLE -> HOELLE; Theme.SUESS -> ZUCKER; Theme.WEIHNACHT -> WEIHNACHT; Theme.VELTHAR -> VELTHAR; else -> error("Kein Baustil fuer ${l.city.name}") }
             }
         }
     }

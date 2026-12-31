@@ -33,7 +33,7 @@ class Cinema(private val art: Art, private val out: Speaker) {
     fun hear(b: Debut, a: Float, t: Float) {
         fun at(q: Float, f: () -> Unit) { if (a < q && t >= q) f() }
         val d = b.doom
-        if (d == null) { at(.001f) { out.sound(Sfx.GUST, .7f, 1.5f) }; at(1f) { out.sound(Sfx.GUST, .6f, 1.8f) }; at(2f) { out.sound(voice(b), .9f, 1.01f); out.sound(Sfx.DRUM, .6f); out.buzz(60) }; return }
+        if (d == null) { at(.001f) { out.sound(Sfx.GUST, .7f, 1.5f) }; at(1f) { out.sound(Sfx.GUST, .6f, 1.8f) }; at(2f) { out.sound(if (b.own) Sfx.STAGE else if (b.gate) Sfx.DEMON else voice(b), .9f, 1.01f); out.sound(Sfx.DRUM, .6f); out.buzz(60) }; return }
         val e = Timing.horror(d)
         at(.001f) { out.sound(Sfx.CREEP, 1f, 1.001f) }
         for (k in d.tale.lore.indices) at(k * Timing.LORE + .3f) { out.sound(Sfx.DOOM, .5f + k * .2f, .7f + .001f - k * .06f); out.buzz(90L + 60 * k) }
@@ -50,12 +50,42 @@ class Cinema(private val art: Art, private val out: Speaker) {
 
     private fun bars(c: Canvas, u: Float) { val b = h * .11f * u; art.rect(c, l, 0f, r, b + top * u, INK); art.rect(c, l, h - b - bottom * u, r, h, INK) }
 
-    fun debut(c: Canvas, b: Debut, t: Float, clock: Float) {
+    /** Rahmen im Stil der Gegend: Maeander, Runen, Filmloecher, Scanlinien. */
+    private fun trim(c: Canvas, q: Herald, u: Float, clock: Float) {
+        if (u <= .02f) return; val b = h * .11f; val a0 = (b + top) * u; val a1 = h - (b + bottom) * u
+        art.rect(c, l, 0f, r, a0, q.bg); art.rect(c, l, a1, r, h, q.bg); val col = q.trim
+        for (e in 0..1) { val y = if (e == 0) a0 else a1; val d = if (e == 0) -1f else 1f; art.rect(c, l, y - 2.5f, r, y + 2.5f, col); fun yy(v: Float) = y + d * v
+            var x = l + (l % 24f); var k = 0
+            while (x < r + 24f) { val i = k++
+                when (q.frame) {
+                    Frame.VASE, Frame.MOSAIK -> { art.seg(c, x, yy(18f), x, yy(6f), col, 2.6f); art.seg(c, x, yy(6f), x + 17f, yy(6f), col, 2.6f); art.seg(c, x + 17f, yy(6f), x + 17f, yy(14f), col, 2.6f); art.seg(c, x + 17f, yy(14f), x + 8f, yy(14f), col, 2.6f); art.seg(c, x, yy(18f), x + 24f, yy(18f), col, 2.6f) }
+                    Frame.CODEX, Frame.KNOTEN -> { for (v in 0..2) art.rect(c, x + v * 4f, min(yy(5f + v * 4f), yy(9f + v * 4f)), x + 24f - v * 4f, max(yy(5f + v * 4f), yy(9f + v * 4f)), if ((i + v) % 2 == 0) col else mixed(col, q.fg)) }
+                    Frame.RUNEN -> { art.seg(c, x + 6f, yy(5f), x + 6f, yy(20f), q.fg, 2.4f); art.seg(c, x + 6f, yy(if (i % 2 == 0) 8f else 16f), x + 14f, yy(12f), q.fg, 2.4f); if (i % 3 == 0) art.seg(c, x + 14f, yy(5f), x + 14f, yy(20f), q.fg, 2.4f) }
+                    Frame.STUMMFILM, Frame.VHS -> art.round(c, x + 4f, min(yy(5f), yy(17f)), x + 18f, max(yy(5f), yy(17f)), 3f, if (q.frame == Frame.VHS) col else 0xFFF4EFE2.toInt())
+                    Frame.HOEHLE -> { art.oval(c, x + 10f, yy(12f), 5f, 5.5f, col); for (v in -2..2) art.seg(c, x + 10f + v * 2.3f, 12f * d + y, x + 10f + v * 4f, yy(12f) - 9f + abs(v), col, 2.2f) }
+                    Frame.PAPYRUS -> when (i % 4) { 0 -> { art.oval(c, x + 11f, yy(12f), 9f, 4.5f, q.fg); art.oval(c, x + 11f, yy(12f), 3f, 3f, q.bg) }; 1 -> { art.seg(c, x + 10f, yy(12f) - 8f, x + 10f, yy(12f) + 8f, q.fg, 2.6f); art.seg(c, x + 5f, yy(12f) - 2f, x + 15f, yy(12f) - 2f, q.fg, 2.6f) }; 2 -> for (v in 0..2) art.seg(c, x + 3f, yy(6f + v * 6f), x + 18f, yy(6f + v * 6f), col, 2.4f); else -> { path.rewind(); path.moveTo(x + 2f, yy(12f) + 7f); path.lineTo(x + 11f, yy(12f) - 8f); path.lineTo(x + 20f, yy(12f) + 7f); path.close(); art.fill.color = q.fg; c.drawPath(path, art.fill) } }
+                    Frame.LAMETTA -> { art.oval(c, x + 11f, yy(9f) + abs(sin(i * 1f)) * 3f, 4.4f, 5f, if ((clock * 2f + i).toInt() % 3 == 0) YELLOW else if (i % 2 == 0) col else WHITE) }
+                    Frame.STERNE, Frame.HOLO -> { val g = 1.6f + 1.6f * abs(sin(clock * 2f + i * 1.7f)); art.oval(c, x + 11f, yy(8f + i * 7 % 15), g, g, if (i % 2 == 0) col else q.fg) }
+                    Frame.GLUT -> { path.rewind(); path.moveTo(x, y); path.lineTo(x + 12f, yy(16f + 5f * sin(clock * 7f + i))); path.lineTo(x + 24f, y); path.close(); art.fill.color = if (i % 2 == 0) col else YELLOW; c.drawPath(path, art.fill) }
+                    Frame.WELLEN, Frame.FROST -> { art.line.color = col; art.line.strokeWidth = 3f; path.rewind(); path.moveTo(x, yy(12f)); path.quadTo(x + 6f, yy(12f) - 8f, x + 12f, yy(12f)); path.quadTo(x + 18f, yy(12f) + 8f, x + 24f, yy(12f)); c.drawPath(path, art.line) }
+                    Frame.ZUCKER -> art.oval(c, x + 12f, y, 12f, 9f, if (i % 2 == 0) col else q.fg)
+                    else -> { art.rect(c, l, yy(8f) - 1f, r, yy(8f) + 1f, col); if (i % 4 == 0) art.oval(c, x + 10f, yy(8f), 4f, 4f, col) }
+                }
+                x += 24f }
+        }
+        if (q.frame == Frame.STUMMFILM) { art.rect(c, l, a0, r, a1, alpha(0xFF6A5030.toInt(), .3f)); val k = (clock * 20f).toInt(); for (i in 0..14) art.rect(c, l + rnd(i + k * 7) * (r - l), rnd(i * 3 + k) * h, l + rnd(i + k * 7) * (r - l) + 2f, rnd(i * 3 + k) * h + 5f, alpha(WHITE, .5f)) }
+        if (q.frame == Frame.VHS || q.frame == Frame.HOLO) { var y = a0; while (y < a1) { art.rect(c, l, y, r, y + 1.2f, alpha(INK, .22f)); y += 5f } }
+    }
+    private fun mixed(a: Int, b: Int) = Art.mix(a, b, .6f)
+
+    fun debut(c: Canvas, b: Debut, t: Float, clock: Float, q: Herald) {
         val inn = min(1f, t * 6f) * min(1f, (Timing.DEBUT - t) * 6f).coerceAtLeast(0f)
-        bars(c, inn)
+        trim(c, q, inn, clock)
         for (k in 1..2) if (t - k in 0f..0.09f) art.rect(c, l, 0f, r, h, alpha(WHITE, .8f - (t - k) * 8f))
         if (t in 1.95f..2.4f || t > 2f) for (k in 0..15) { val a = k * .3927f + clock * .2f; val x = 200f + kotlin.math.cos(a) * 330f; val y = h * .46f + sin(a) * 430f; art.seg(c, x, y, 200f + kotlin.math.cos(a) * 640f, h * .46f + sin(a) * 830f, alpha(b.color, .5f * inn), 16f) }
-        if (t < 2f) { val u = min(1f, t * 3f); art.text(c, if (b.who?.who == Who.BOSS) "Endgegner" else if (b.side == null) "Filmschurke" else "Neue Konkurrenz", 200f - (1f - u) * 300f, h * .11f + top + 40f, 26f, WHITE, art.sign, Paint.Align.CENTER, 340f, 6f) }
+        if (t < 2f) { val u = min(1f, t * 3f); val say = if (b.own) q.me else if (b.gate) q.gate else q.foe; val y = h * .11f + top; val w = min(360f, art.width(say, 25f) + 34f); val x = 200f - (1f - u) * 420f
+            art.round(c, x - w / 2 - 3f, y + 13f, x + w / 2 + 3f, y + 53f, 6f, INK); art.round(c, x - w / 2, y + 16f, x + w / 2, y + 50f, 4f, q.bg); art.text(c, say, x, y + 42f, 25f, q.fg, art.sign, Paint.Align.CENTER, w - 20f)
+            art.text(c, if (b.own) "Das bist du" else if (b.gate) "Tor zur Hölle" else if (b.who?.who == Who.BOSS) "Endgegner" else if (b.side == null) "Filmschurke" else "Neue Konkurrenz", x, y + 80f, 22f, WHITE, art.sign, Paint.Align.CENTER, 340f, 6f) }
         // Name knallt erst beim dritten Schnitt rein
         val s = ((t - 2f) * 7f).coerceIn(0f, 1f); if (s <= 0f) return
         val y = h * .76f; val z = 1f + (1f - s) * 2.2f
@@ -69,7 +99,7 @@ class Cinema(private val art: Art, private val out: Speaker) {
 
     // ---------------------------------------------------------------- Weltuntergang
 
-    fun horror(c: Canvas, d: Doom, t: Float, clock: Float) {
+    fun horror(c: Canvas, d: Doom, t: Float, clock: Float, h0: Herald) {
         val n = d.tale.lore.size; val k = min(n - 1, (t / Timing.LORE).toInt()); val u = t - k * Timing.LORE; val tick = (clock * 24f).toInt()
         art.vignette(c, l, 0f, r, h, 0xFF000000.toInt(), 1f); art.rect(c, l, 0f, r, h, alpha(0xFF300008.toInt(), .16f + .12f * sin(clock * 9f)))
         // Kratzer, Korn, verrutschte Zeilen
@@ -78,7 +108,7 @@ class Cinema(private val art: Art, private val out: Speaker) {
         var y = 0f; while (y < h) { art.rect(c, l, y, r, y + 1.4f, alpha(0xFF000000.toInt(), .3f)); y += 5f }
         val glitch = sin(clock * 3.1f) * sin(clock * 7.7f) > .55f
         if (glitch) for (q in 0..5) { val gy = rnd(q + tick) * h; val gh = 4f + rnd(q + tick + 7) * 26f; art.rect(c, l, gy, r, gy + gh, alpha(if (q % 2 == 0) CYAN else RED, .28f)) }
-        bars(c, 1f)
+        trim(c, Herald("", "", "", h0.frame, INK, alpha(0xFFD8322A.toInt(), .8f), alpha(0xFF8A1E26.toInt(), .9f)), 1f, clock); art.text(c, h0.gate, 200f, h * .11f + top + 34f, 19f, alpha(0xFFFF9A8A.toInt(), .55f + .3f * sin(clock * 5f)), art.sign, Paint.Align.CENTER, 340f)
         val cut = u < .13f || t > n * Timing.LORE - .35f
         if (cut) { art.rect(c, l, 0f, r, h, 0xFF000000.toInt()); if (t > n * Timing.LORE - .35f) return }
         // Die Schrift atmet und zerfaellt in Farben
@@ -93,7 +123,8 @@ class Cinema(private val art: Art, private val out: Speaker) {
         if (k == n - 1 && u in 1.1f..1.2f) { art.rect(c, l, 0f, r, h, 0xFF000000.toInt()); for (s in intArrayOf(-1, 1)) art.oval(c, 200f + s * 62f, h * .4f, 24f, 34f, WHITE); art.line.color = WHITE; art.line.strokeWidth = 12f; path.rewind(); path.moveTo(90f, h * .5f); path.quadTo(200f, h * .68f, 310f, h * .5f); c.drawPath(path, art.line) }
     }
 
-    fun chiefs(c: Canvas, d: Doom, t: Float, clock: Float, cam: Camera?) {
+    fun chiefs(c: Canvas, d: Doom, t: Float, clock: Float, cam: Camera?, h0: Herald) {
+        trim(c, h0, .28f, clock)
         if (t < .1f) { art.rect(c, l, 0f, r, h, alpha(WHITE, 1f - t * 10f)) }
         // Fast alles ist niedlich. Fast.
         if ((clock * 24f).toInt() % 71 < 2) { art.rect(c, l, 0f, r, h, alpha(0xFF300008.toInt(), .55f)) }
@@ -159,6 +190,21 @@ class Cinema(private val art: Art, private val out: Speaker) {
         if (t in Story.FART + .2f..Story.FART + 1.3f) art.text(c, "pfft", 120f, h * .5f - (t - Story.FART) * 30f, 30f, 0xFFC8E88A.toInt(), art.loud, Paint.Align.CENTER, outline = 7f)
         Story.lines.forEachIndexed { k, (at, s) -> val end = Story.lines.getOrNull(k + 1)?.first ?: (Story.ASK - .3f); if (t >= at && t < end) { val a = min(1f, (t - at) * 4f) * min(1f, (end - t) * 5f); val ls = lines(s, 25f, 340f); ls.forEachIndexed { i, q -> art.text(c, q, 200f, h * .8f + i * 30f, 25f, alpha(WHITE, a), art.sign, Paint.Align.CENTER, 372f, if (a > .6f) 6f else 0f) } } }
         if (t > Story.ASK) { val a = min(1f, (t - Story.ASK) * 1.6f); art.rect(c, l, 0f, r, h, alpha(INK, .5f * a)); val ls = lines(Story.QUESTION, 38f, 340f); ls.forEachIndexed { i, q -> art.text(c, q, 200f, h * .4f + i * 46f, 38f, alpha(YELLOW, a), art.sign, Paint.Align.CENTER, 372f, if (a > .6f) 8f else 0f) } }
+    }
+    // ---------------------------------------------------------------- Abspann
+
+    fun finale(c: Canvas, t: Float) {
+        bars(c, .5f)
+        if (t in Finale.BANG..Finale.BANG + 1.2f) { val q = t - Finale.BANG; if (q < .3f) art.rect(c, l, 0f, r, h, alpha(WHITE, 1f - q * 3f)); c.save(); c.rotate(-7f, 200f, h * .3f); art.text(c, "KNACKS!", 200f, h * .3f, 82f - q * 12f, YELLOW, art.loud, Paint.Align.CENTER, 372f, 14f); c.restore() }
+        Finale.lines.forEachIndexed { k, (at, s) -> val end = Finale.lines.getOrNull(k + 1)?.first ?: (Finale.ASK - .4f); if (t >= at && t < end) { val a = min(1f, (t - at) * 4f) * min(1f, (end - t) * 5f); lines(s, 26f, 340f).forEachIndexed { i, q -> art.text(c, q, 200f, h * .78f + i * 31f, 26f, alpha(WHITE, a), art.sign, Paint.Align.CENTER, 372f, if (a > .6f) 6f else 0f) } } }
+        if (t > Finale.ASK) { val a = min(1f, (t - Finale.ASK) * 1.5f); art.rect(c, l, 0f, r, h, alpha(INK, .35f * a)); val up = max(0f, t - Finale.CREDITS) * 30f
+            lines(Finale.ANSWER, 36f, 340f).forEachIndexed { i, q -> art.text(c, q, 200f, h * .32f + i * 44f - up, 36f, alpha(YELLOW, a), art.sign, Paint.Align.CENTER, 372f, if (a > .6f) 8f else 0f) }
+            Finale.credits.forEachIndexed { i, q -> val y = h * .32f + 190f + i * 36f - up; val b = if (i == 0) min(1f, max(0f, t - Finale.ASK - 1.8f) * 3f) else min(1f, max(0f, t - Finale.CREDITS)); if (y > top - 20f && b > .02f && y < h - 130f) art.text(c, q, 200f, y, if (i == 0) 34f else 24f, alpha(WHITE, b), if (i == 0) art.loud else art.sign, Paint.Align.CENTER, 360f, if (b > .6f) 6f else 0f) } }
+    }
+    fun hearFinale(a: Float, t: Float) {
+        fun at(q: Float, f: () -> Unit) { if (a < q && t >= q) f() }
+        at(.05f) { out.sound(Sfx.GUST, .6f, .7f) }; at(Finale.CRACK) { out.sound(Sfx.CRUNCH, .8f, .6f); out.buzz(60) }; at(Finale.CRACK + 1f) { out.sound(Sfx.CRUNCH, 1f, .5f); out.buzz(120) }; at(Finale.BANG) { out.sound(Sfx.BOOM, 1f, .7f); out.sound(Sfx.THUNDER); out.buzz(400) }
+        at(Finale.RIDE) { out.sound(Sfx.LAMA, .7f, 1.2f) }; at(13f) { out.sound(Sfx.FART, 1f, 1.3f) }; at(14.4f) { out.sound(Sfx.GLITTER) }; at(Finale.ASK) { out.sound(Sfx.MUSICBOX, .8f, 1f) }
     }
     fun hearStory(a: Float, t: Float) {
         fun at(q: Float, f: () -> Unit) { if (a < q && t >= q) f() }

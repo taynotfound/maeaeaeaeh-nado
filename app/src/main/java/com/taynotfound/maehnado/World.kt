@@ -10,24 +10,30 @@ enum class Theme(ground: Long, street: Long, patch: Long, val roofs: IntArray, v
     MEER(0xFFE2D3A0, 0xFF5B8A97, 0xFFBFD3A2, iarr(0xFFE8708A, 0xFFF0A04B, 0xFF7E6BC4), iarr(0xFFF7E8DC, 0xFFF6C9C0, 0xFFBFE3DC), Tree.CORAL),
     MOND(0xFFB4B3BD, 0xFF85848F, 0xFFA09FAB, iarr(0xFF4C6FA5, 0xFFD8622A, 0xFF6E6A78), iarr(0xFFF4F4F8, 0xFFD5D8E2, 0xFFE8DCC0), Tree.FLAG, .3f),
     HOELLE(0xFF6A3A38, 0xFF352A31, 0xFF7E3F33, iarr(0xFFD8222A, 0xFF3A2430, 0xFFF08A24), iarr(0xFF9A5A50, 0xFF7A4650, 0xFFB57A58), Tree.FLAME),
-    SUESS(0xFFFBD3DE, 0xFFA8705A, 0xFFD9F0C8, iarr(0xFFE8455A, 0xFF7A4526, 0xFF8FD0C8), iarr(0xFFFFF4DC, 0xFFF6C98A, 0xFFFFD9E4), Tree.LOLLY);
+    SUESS(0xFFFBD3DE, 0xFFA8705A, 0xFFD9F0C8, iarr(0xFFE8455A, 0xFF7A4526, 0xFF8FD0C8), iarr(0xFFFFF4DC, 0xFFF6C98A, 0xFFFFD9E4), Tree.LOLLY),
+    VELTHAR(0xFF6A5A9E, 0xFF3C3166, 0xFF3F9590, iarr(0xFF35C4B8, 0xFFE86AB0, 0xFFF2BE3A), iarr(0xFFE4DCF8, 0xFFB8A8E8, 0xFF8FD8D0), Tree.KRISTALL, .55f),
+    WEIHNACHT(0xFFEAF2F6, 0xFF8E98AC, 0xFFD4E6E2, iarr(0xFFC2392E, 0xFF2E7A4A, 0xFFF7FBFC), iarr(0xFFB5743E, 0xFFC98A4C, 0xFFF4E4C4), Tree.CHRISTBAUM);
 
     val ground = ground.toInt()
     val street = street.toInt()
     val patch = patch.toInt()
 
-    enum class Tree { ROUND, FIR, PALM, CACTUS, SPIKE, CORAL, FLAG, FLAME, LOLLY }
+    enum class Tree { ROUND, FIR, PALM, CACTUS, SPIKE, CORAL, FLAG, FLAME, LOLLY, KRISTALL, CHRISTBAUM }
 }
 
 private fun iarr(vararg c: Long) = IntArray(c.size) { c[it].toInt() }
 
-class City(val name: String, val joke: String)
-class Region(val name: String, val note: String, val theme: Theme, vararg val cities: City)
+/** sight: nur fuer Orte, die spaeter in den Atlas kamen. */
+class City(val name: String, val joke: String, val sight: Sight? = null)
+class Region(val name: String, val note: String, val theme: Theme, vararg val cities: City, val doom: Doom? = null)
 class Continent(val name: String, vararg val regions: Region)
-/** index bestimmt die Schwierigkeit, nr zaehlt innerhalb der Weltkarte oder eines DLCs. */
-class Level(val index: Int, val city: City, val region: Region, val continent: Continent, val sight: Sight, val doom: Doom?, val boss: Boss?, val dlc: Dlc? = null, val nr: Int = index, val hero: Hero? = null, val era: Era? = null) {
+/**
+ * index bestimmt die Schwierigkeit, nr zaehlt innerhalb der Weltreisen oder eines DLCs.
+ * bosses: einer davon hat am Tag des Besuchs Dienst. place: Platz im Atlas, danach richten sich die Stargaeste.
+ */
+class Level(val index: Int, val city: City, val region: Region, val continent: Continent, val sight: Sight, val doom: Doom?, val bosses: List<Boss>, val dlc: Dlc? = null, val nr: Int = index, val hero: Hero? = null, val era: Era? = null, val place: Int = index, val look: Culture? = null, val trip: Int = -1) {
     /** Schluessel im Spielstand. DLCs deshalb nie umsortieren. */
-    val key get() = if (dlc == null) nr else 1000 + dlc.ordinal * 100 + nr
+    val key get() = if (dlc == null) 5000 + nr else 1100 + dlc.ordinal * 100 + nr
     /** Alte Staedte haben Stallungen, moderne Zoo oder Jahrmarkt. */
     val old get() = era?.old ?: (sight in OLD)
     /** Bauweise und Kleidung. */
@@ -60,7 +66,30 @@ enum class Boss(val title: String, val intro: String, val shot: String, vararg v
     DETEKTIV("Detektiv ohne Fall", "Der Täter war der Wind. Elementar.", "LUPE!", "Sie waren zuletzt überall!", "Mein Tee ist weg!", "Ich kombiniere: Aua!", magic = Magic.FEUER),
     BULLE("Börsenbulle, abgestürzt", "KAUFEN! VERKAUFEN! MUH!", "AKTIE!", "Der Markt regelt dich!", "Ich bin zu groß zum Umfallen!", "Kurs: nach unten!", magic = Magic.METEOR),
     GRENZER("Grenzbeamter, überfordert", "Gilt das ab sofort? Unverzüglich?", "STEMPEL!", "Haben Sie was zu verzollen?", "Ich ruf mal an!", "Schilder! Wo sind die Schilder!", magic = Magic.METEOR),
-    KI("KI 9000", "Es tut mir leid. Ich kann dich nicht wehen lassen.", "CAPTCHA!", "Bist du ein Roboter?", "Wähle alle Bilder mit Sturm!", "Als Sprachmodell haue ich zu!", magic = Magic.BLITZ)
+    FEUER("Das Feuer, frisch erfunden", "Mich kann man nicht zurückgeben!", "FUNKEN!", "Wer hat hier Holz?", "Ich bin noch in der Testphase!", "Nicht pusten! Nicht PUSTEN!", magic = Magic.FEUER),
+    HOEHLENBAER("Höhlenbär, geweckt", "Es ist FEBRUAR!", "HONIGTOPF!", "Wer hat an meiner Höhle geklopft?", "Noch fünf Wochen!", "Ich war das Fell. Jetzt bin ich sauer!", magic = Magic.EIS),
+    ANUBIS("Anubis, Waage defekt", "Dein Herz wiegt nichts. Bist du leer?", "GEWICHT!", "Bitte einzeln auf die Waage!", "Mumie to go!", "Ich bin KEIN Schoßhund!", magic = Magic.METEOR),
+    BASTET("Bastet, Katze mit Personal", "Das stand auf MEINEM Tisch.", "VASE!", "Ich schubse alles runter. Auch dich.", "Füttern! Nein, das nicht!", "Drei Stunden Audienz. Ich schlafe dabei.", magic = Magic.FEUER),
+    ATHENE("Athene, hat es kommen sehen", "Weisheit sagt: Geh weg.", "EULE!", "Ich habe einen Plan. Und einen Speer.", "Meine Eule hat Abitur!", "Taktisch gesehen bist du Luft.", magic = Magic.BLITZ),
+    HADES("Hades, Kellerbewohner", "Wer trampelt da oben?", "HAUSSCHLÜSSEL!", "Bei mir ist es wenigstens windstill!", "Der Hund hat drei Köpfe und einen Napf!", "Immer kriege ICH den Keller!", magic = Magic.FEUER),
+    MARS("Mars, bringt verbrauchte Energie", "Endlich ist hier was los!", "SPEER!", "Links, zwo, drei, WUSCH!", "Ich habe einen ganzen Monat!", "Rückzug? Ist das Latein?", magic = Magic.METEOR),
+    BACCHUS("Bacchus, Traubensaft-Sommelier", "Fruchtig im Abgang. Wie du gleich.", "TRAUBE!", "Einer geht noch!", "Der Jahrgang war 80. Also jetzt!", "Wer dreht hier das Zimmer?", magic = Magic.FLUT),
+    ODIN("Odin, einäugig unterwegs", "Ich hab ein Auge auf dich. Das eine.", "RABE!", "Hugin! Munin! Fass!", "Das andere Auge war es wert!", "Wer hat mein Pferd gezählt? Acht Beine!", magic = Magic.METEOR),
+    LOKI("Loki, war es nicht", "Das war ich nicht. Das auch nicht.", "TRICK!", "Schau mal, hinter dir!", "Ich war mal eine Stute. Lange Geschichte!", "April, April! Es ist Oktober!", magic = Magic.FEUER),
+    GEVATTER("Gevatter Tod, überarbeitet", "Nicht auch noch du. Ich hab Überstunden.", "FORMULAR!", "Nummer ziehen, bitte!", "Seit 1347 kein freier Tag!", "Die Sense ist im Service!", magic = Magic.EIS),
+    REGENGOTT("Der Regengott, sehr nass", "Niederschlag mache ICH.", "TROPFEN!", "Plitsch heißt: verschwinde!", "Ich hab vier Krüge. Alle voll!", "Regen quer? Wer macht denn so was?", magic = Magic.FLUT),
+    VERNUNFT("Göttin der Vernunft", "Ein Tornado mit Gesicht. Unlogisch.", "FACKEL!", "Freiheit! Gleichheit! Windstille!", "Der neue Kalender hat zehn Tage!", "Ich bin gewählt! Glaube ich!", magic = Magic.BLITZ),
+    DAMPFLOK("Die 12-Uhr-10, verspätet", "TUUUT! Nächster Halt: DU!", "KOHLE!", "Bitte zurücktreten!", "Verzögerungen im Betriebsablauf!", "Ich brauche keine Schienen! Doch!", magic = Magic.FEUER),
+    MAJESTAET("Ihre Majestät, nicht amüsiert", "Wir sind nicht amüsiert.", "TEETASSE!", "Man verneigt sich! Auch als Wind!", "Wir hatten gerade Scones!", "Wo ist Unser Empire hin? Ach, da oben!", magic = Magic.BLITZ),
+    BOERSENBAER("Börsenbär, übel gelaunt", "Alles fällt. Ich hab's gesagt.", "VERLUST!", "Ich brumme auf hohem Niveau!", "Der Bulle hat angefangen!", "Honig: minus neunzig Prozent!", magic = Magic.EIS),
+    ZWEITAKTER("Zweitakter, 13 Jahre bestellt", "Reng-teng-teng! Endlich ausgeliefert!", "AUSPUFF!", "Ich bin aus Pappe. Und aus Prinzip!", "Ersatzteil: Damenstrumpf!", "Von null auf hundert: vielleicht!", magic = Magic.FEUER),
+    KI("KI 9000", "Es tut mir leid. Ich kann dich nicht wehen lassen.", "CAPTCHA!", "Bist du ein Roboter?", "Wähle alle Bilder mit Sturm!", "Als Sprachmodell haue ich zu!", magic = Magic.BLITZ),
+    POSEIDON("Poseidon, Bademeister", "Vom Beckenrand SPRINGEN verboten!", "BADEKAPPE!", "Ohne Seepferdchen kommst du hier nicht rein!", "Wer hat ins Meer … ALLE!", "Mein Dreizack ist eine Grillgabel!", magic = Magic.FLUT),
+    WEIHNACHTSMANN("Der Weihnachtsmann, auf Diät", "Ich hab seit Januar KEINEN Keks.", "GESCHENK!", "Du stehst auf der sehr unartigen Liste!", "Ho. Ho. Hunger.", "Umtausch nur mit Kassenbon!", magic = Magic.EIS),
+    KRAMPUS("Krampus, Teilzeit", "Ich mach hier die schlechte Hälfte.", "RUTE!", "Warst du brav? Rhetorische Frage!", "Der Rote kriegt Kekse. Ich krieg Rücken!", "In den Sack mit dir! Ist nur Luft drin!", magic = Magic.FEUER),
+    GANS("Die Weihnachtsgans, nachtragend", "Dieses Jahr esse ICH euch.", "KLOSS!", "Mit Rotkohl? DU mit Rotkohl!", "SCHNATTER heißt Rache!", "Bei 180 Grad war ich in Kur!", magic = Magic.FEUER),
+    WOLKE("Die Cloud", "Deine Daten? Ich hab nur Regen.", "BACKUP!", "Ich bin doch nur der Computer von jemand anderem!", "Speicher voll. Wind auch.", "Synchronisiere Ärger!", magic = Magic.BLITZ),
+    VELTHAR("Velthar, eine ganze Welt", "Kleiner Pups. Ich bin der BODEN, auf dem du stehst.", "KONTINENT!", "Alle Götter wohnen in mir!", "Ich drehe mich nur für mich!", "Wer mich zerbricht, muss mich auch fegen!", "Das Alpaka hatte recht. Du bist … Wind.", magic = Magic.METEOR)
 }
 
 object World {
@@ -164,11 +193,33 @@ object World {
                 City("Sahnestedt", "Der Wirbel schlägt sie steif."),
                 City("Omas Küche", "Du bleibst, bis der Teller leer ist."),
                 City("Dein Handy", "Bitte jetzt gut festhalten."))),
+        Continent("Weihnachtswelt",
+            Region("Lebkuchenland", "Seit September im Regal", Theme.WEIHNACHT,
+                City("Lamettahausen", "Früher war mehr. Gleich ist gar nichts.", Sight.CHRISTBAUM),
+                City("Bad Plätzchen", "Vanillekipferl kippen um. Steht ja drin.", Sight.LEBKUCHEN),
+                City("Klebeband-Süd", "Den Anfang vom Tesafilm hat noch keiner gefunden.", Sight.GESCHENKE), doom = Doom.BESCHERUNG),
+            Region("Nordpol-Werkstatt", "Betriebsrat: ein Rentier", Theme.WEIHNACHT,
+                City("Wichtelstadt", "Achtstundentag. Am Stück. Seit 1823.", Sight.NUSSKNACKER),
+                City("Rentierhausen", "Rudolf steht im Halteverbot. Mit Blinklicht.", Sight.SCHLITTEN),
+                City("Heiligabend", "Alle streiten schon. Du störst kaum.", Sight.SCHNEEMANN), doom = Doom.BESCHERUNG)),
+        Continent("Velthar",
+            Region("Götterviertel", "Reihenhäuser für Unsterbliche", Theme.VELTHAR,
+                City("Götterdorf", "Reihenhäuser. Aber mit Blitzableiter.", Sight.WELTENTOR),
+                City("Nektarhausen", "Ambrosia ist aus. Gleich sind es alle.", Sight.NEKTAR),
+                City("Wolkenkuckucksheim", "Kuckuck weg, Heim gleich auch.", Sight.WOLKENHEIM), doom = Doom.WELTGERICHT),
+            Region("Innenwelt", "Hier wird die Welt gemacht. Mit Restteilen.", Theme.VELTHAR,
+                City("Weltenschmiede", "Deine Welt? Montagsproduktion.", Sight.SCHMIEDE),
+                City("Hoher Rat", "Seit Äonen kein Beschluss. Heute schon.", Sight.THRON),
+                City("Herz von Velthar", "Bitte nicht anfassen. Zu spät.", Sight.WELTHERZ), doom = Doom.WELTGERICHT)),
     )
+    const val ATLANTIS = 7; const val WEIHNACHT = 11; const val VELTHAR = 12
 
-    val levels: List<Level> = buildList {
-        for (c in continents) for (r in c.regions) for (city in r.cities) add(Level(size, city, r, c, Sight.entries[size], if (size % 3 == 1) Doom.entries[size / 3] else null, if (size % PER_CONTINENT == PER_CONTINENT - 1) Boss.entries[size / PER_CONTINENT] else null))
+    /** Der Atlas: 66 Orte von heute, dann Weihnachtswelt und Velthar. Bereist wird die Welt nach dem Plan in Tour.kt. */
+    val atlas: List<Level> = buildList {
+        for (c in continents) for (r in c.regions) for (city in r.cities) add(Level(size, city, r, c, city.sight ?: Sight.entries[size], if (size % 3 != 1) null else r.doom ?: Doom.entries[size / 3], emptyList()))
     }
+    val trips: List<Trip> by lazy { Route.trips() }
+    val levels: List<Level> by lazy { trips.flatMap { it.levels } }
     const val PER_CONTINENT = 6
 }
 

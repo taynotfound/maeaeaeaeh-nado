@@ -15,12 +15,15 @@ Eine Bilderbuchgeschichte zum Umblättern erzählt, wie ein Alpaka mit Stockhorn
 - Die Leute reden mit, der Liveticker kommentiert, und wer beim Abriss auf dem Klo saß, liest weiter.
 - **Ziel:** mehr Menschen erwischen als jeder Rivale. Ist genug von der Stadt leer, wird abgerechnet. Vorn: Eine Ziege lacht dich an. Überholt oder Puste leer: Ein abgerissener Tentakel klatscht auf den Bildschirm, und eine Fliege interessiert sich dafür.
 - Ab dem zweiten Ort bläst der Wetterdienst mit kalter Luft zurück.
-- Die Welt besteht aus 11 Kontinenten, 22 Regionen und 66 Orten. Vier davon stehen in keinem Atlas: Atlantis, Mond, Hölle, Schlaraffenland. Länder gibt es absichtlich nicht.
-- Den letzten Ort jedes Kontinents verteidigt ein **Endgegner**, vom Ordnungsamt bis zur Waschmaschine im Schleudergang. Erst wenn er weg ist, lacht die Ziege.
+- Der Sturm zieht **18-mal um die Welt**, von der Steinzeit bis 2999, insgesamt 136 Orte. Ausgewählt wird auf einer Weltkarte mit Zeitstrahl. Atlantis, die Weihnachtswelt und Velthar sind eigene Kontinente, dazu kommen Mond, Hölle und Schlaraffenland. Länder gibt es absichtlich nicht.
+- Jede Reise endet bei einem **Endgegner**, von Zeus bis zum Ordnungsamt. Wer erscheint, wechselt. Zum Schluss ist Velthar dran, die Welt, in der die Götter wohnen. Erst wenn er weg ist, lacht die Ziege.
 - Zwischendurch passiert **Unbestelltes**: Kuhregen, Disco, Pizza, Schlussverkauf, Riesenwuchs und Bohneneintopf.
 
 - Jede Region hat ihren eigenen **Weltuntergang**. Erst ein verzerrtes Gruselvideo, dann stellen sich die Anführer vor: sehr niedlich, sehr beunruhigend. Hat er begonnen, gibt es ohne Absage keinen Sieg.
-- Jede Stadt hat echte **Wahrzeichen**. Ein Stadtrat baut im Hintergrund Straßendienste, löscht Brände und zieht Ruinen wieder hoch. Moderne Städte haben Zoo und Rummel, alte haben Ställe und Vieh.
+- Jede Stadt hat echte **Wahrzeichen**. Die Städte leben von allein: Höfe liefern Korn an Speicher, Karren bringen es zum Markt, versorgte Häuser wachsen, Leute ziehen zu, Ruinen werden wieder aufgebaut.
+- Orte **erinnern sich**: Wer wiederkommt, findet Zelte, Gerüste, ein Denkmal und Leute mit langem Gedächtnis.
+- Jede Kultur hat ihr eigenes **Höllentor**. Zustopfen macht dich kurz zum Feuertornado.
+- Moderne Städte haben Zoo und Rummel, alte haben Ställe und Vieh.
 - Menschen wehren sich mit allem, was die Epoche hergibt.
 - Jede Gegend und jede Epoche baut und kleidet sich anders: Zechenhaus und Grubenhelm in Bottrop, Hanok und Hanbok in Seoul, Insula und Toga im alten Rom, Platte und Vokuhila in Berlin 1989.
 
@@ -33,13 +36,13 @@ Jeder neue Konkurrent bekommt beim ersten Auftritt drei Sekunden Vorstellungsvid
 | Zombies | Beißen Menschen, die dann mitlaufen. Beißen Eichhörnchen, die dann Zombieeichhörnchen sind. | Einsaugen, überrollen |
 | Eichhörnchen | Wollen die Weltherrschaft. Nagen Strommasten durch und werfen Nüsse. Nachwuchs braucht Bäume. | Einsaugen, Parks abräumen |
 | Dämonenziege | Beschwört vor Häusern und zündet sie an. Im Dunkeln schneller. | Berühren verbannt sie eine Weile |
-| Seuche | Springt von Haus zu Haus. Ohne Wasser und Strom schneller. Kranke kosten dich Puste. | Kranke Häuser zuerst abreißen |
+| Rotzilla (Keimschleimmonster) | Springt von Haus zu Haus. Ohne Wasser und Strom schneller. Kranke kosten dich Puste. | Kranke Häuser zuerst abreißen |
 | Hut-Lamas | Günther frisst heimlich und sammelt Hüte. Detlef darf es nicht sehen. | Einsaugen |
 | Nadelratten | Piksen im Dunkeln | Einsaugen, Strom anlassen |
 | Killerviren | Teilen sich nach fast jedem Opfer | Wasser wäscht sie ab |
 | Partypillen | Wer mitfeiert, kippt um | Einsaugen |
-| Superreiche | Kaufen Häuser samt Bewohnern | Enteignen gibt Schrott |
-| Krieg | Zwei Heere, ein Gartenzaun, kein Grund | Beide einsaugen |
+| Schnösel | Kaufen Häuser samt Bewohnern | Enteignen gibt Schrott |
+| Krieg | Hetzt Nachbarn aufeinander, bis beide wegziehen | Streithähne einsaugen |
 | Werwölfe | Jagen, wer draußen ist. Manche Opfer jaulen danach mit. | Einsaugen |
 | Vampire | Besuchen Häuser, im Dunkeln schneller | Einsaugen, Strom anlassen |
 | Mähstrom | Ein zweiter Tornado, der dir die Häuser wegfrisst und dich wegschubst | Abstand halten, schneller sein |
@@ -64,7 +67,9 @@ Erbgut gibt es für Siege, Filmschurken und die Spiralen in der Stadt. Damit wä
 
 ## DLCs
 
-Zwölf Stück, alle kostenlos und von Anfang an dabei. In elf davon spielst du einen Gegner mit eigener Spezialkraft: Werwolf und Vampir im Wechsel, Zombies, Dämonenziege, Eichhörnchen, Seuche, Lamas, Ratten, Viren, Pillen, Reiche und Krieg. **Sturm der Jahrhunderte** schickt den Sturm durch 13 Epochen, von der Höhle bis in die Zukunft, mit Göttern und Sandmauern. Jede Epoche ist schwerer als die vorige.
+Zwölf Stück, alle kostenlos und von Anfang an dabei. Jede Figur steuert sich anders und hat vier eigene Fähigkeiten zum Ausbauen: Werwolf und Vampir im Wechsel, Zombies, Dämonenziege, Eichhörnchen, Rotzilla, Lamas, Ratten, Viren, Pillen, Schnösel und Krieg.
+
+**Die Menschen schlagen zurück** dreht den Spieß um: Hausmeisterin Helga bringt die Leute in den Keller und pustet den Mähstrom mit dem Ventilator aus der Stadt, bevor er mehr Leute hat als sie.
 
 ## Waffen
 
@@ -106,13 +111,15 @@ Zwei Bots spielen in den Tests die ganze Kampagne durch und prüfen so die Balan
 | `Grid.kt` | Strom, Wasser, Gas und ihre Folgen |
 | `Outbreak.kt` | Rivalen und Filmschurken |
 | `Films.kt`, `Tech.kt` | Schurkenliste, Forschungsbaum |
-| `Dlc.kt`, `Avatar.kt` | DLCs, Epochen und spielbare Gegner |
+| `Tour.kt`, `Atlas.kt`, `Chronicle.kt` | Reisen, Weltkarte, Gedächtnis der Orte |
+| `Dlc.kt`, `Avatar.kt`, `Craft.kt`, `Skill.kt` | DLCs, Epochen, spielbare Figuren und ihre Fähigkeiten |
+| `Gate.kt`, `Talk.kt` | Höllentore, Sprüche und Rahmen je Kultur |
 | `Apocalypse.kt`, `Tales.kt` | Weltuntergänge und ihre Texte |
 | `Council.kt` | Stadtrat, der im Hintergrund baut |
 | `Reel.kt`, `Cinema.kt`, `gl/Stage.kt` | Vorgeschichte, Vorstellungs- und Gruselvideos |
 | `SelfUpdate.kt` | Selbstaktualisierung |
 | `Jokes.kt` | Sprüche, Schlagzeilen, Ziegenwünsche |
-| `gl/Models.kt`, `gl/Cast.kt`, `gl/Sights.kt` | 3D-Modelle, Figuren, Wahrzeichen |
+| `gl/Models.kt`, `gl/Cast.kt`, `gl/Sights.kt`, `gl/Ages.kt` | 3D-Modelle, Figuren, Wahrzeichen |
 | `Culture.kt`, `gl/Homes.kt`, `gl/Folk.kt` | Bauweise und Kleidung je Gegend und Epoche |
 | `gl/Scene.kt` | Kamera, Animation, Schatten, Schlussbilder |
 | `gl/Shaders.kt`, `gl/Geo.kt`, `gl/Gl.kt` | Shader, Geometrie-Baukasten, OpenGL-Schicht |

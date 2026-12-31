@@ -76,6 +76,10 @@ private val TALES = mapOf(
         "Bananchen" to "Ich halt dich ganz doll fest! Oh. Kaputt.", "Klopfi" to "Ich schäl euch! Wie Bananen!"),
     Doom.KNOPF to t("Es gibt einen Raum mit einem Knopf.", "Seit Jahrzehnten hat ihn niemand berührt.", "Der Stuhl davor ist noch warm.",
         "Knöpfi" to "Drück mich! Drück mich! Ups. Alle weg.", "Rumsi" to "Ich mach euch ganz hell!"),
+    Doom.BESCHERUNG to t("Er sieht dich, wenn du schläfst. Er weiß, wann du wach bist.", "Niemand hat je gefragt, warum.", "Heute kommt er durch jeden Kamin. Gleichzeitig.",
+        "Schleifchen" to "Ich pack dich ein! Ohne Luftlöcher!", "Glöckli" to "Klingeling! Du warst nicht artig!", "Päckchen" to "Mach mich auf. Trau dich. Trau dich doch!"),
+    Doom.WELTGERICHT to t("Der Hohe Rat tagt seit dem Anfang der Zeit.", "Auf der Tagesordnung stand immer nur ein Punkt.", "Der Punkt heißt wie du.",
+        "Protokolli" to "Ich hab dich schon durchgestrichen! Hihi!", "Hämmerchen" to "Einspruch? Den ess ich auf!", "Siegelchen" to "Unterschreib hier. Mit allem, was du hast."),
     Doom.UPDATE to t("Die Maschinen haben immer gefragt: Später erinnern?", "Alle haben immer ja gesagt.", "Sie erinnern sich.",
         "Ladi" to "Noch drei Minuten zu leben! Noch vier! Noch eine!", "Kritzli" to "Ich hab dich gelöscht. Du merkst es nur noch nicht!")
 )
@@ -93,10 +97,11 @@ object Motto {
         Side.VIREN -> "Einer. Zwei. Vier. Acht. Hatschi."
         Side.DROGEN -> "Bunt, laut und immer das Letzte."
         Side.REICHE -> "Braucht Platz für Loch 19. Deinen."
-        Side.KRIEG -> "Zwei Seiten. Ein Zaun. Keine Ahnung warum."
+        Side.KRIEG -> "Er schlägt nie. Er erzählt nur, was der Nachbar gesagt hat."
         Side.WERWOLF -> "Vollmond, Vollbart, voll sauer."
         Side.VAMPIR -> "Trinkt nur biologisch. Also dich."
         Side.TORNADO -> "Größer. Lauter. Alpakahorn im Kopf."
+        Side.MENSCHEN -> "Gelbe Weste, großer Schlüsselbund."
         Side.APOKALYPSE -> "Das Ende. Mit Ansage."
     }
 }

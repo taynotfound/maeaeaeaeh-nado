@@ -29,14 +29,15 @@ internal class Stage(private val sc: Scene) {
     private val k get() = sc.k
     private val cam get() = sc.cam
     private companion object { const val W = 0xFFFFFF; const val FUR = 0xF3E6D0; const val TAU = 6.2832f }
+    private var own = false; private var gate = false
     private fun ease(t: Float, a: Float, b: Float): Float { val u = ((t - a) / (b - a)).coerceIn(0f, 1f); return u * u * (3 - 2 * u) }
     private fun lerp(a: Float, b: Float, u: Float) = a + (b - a) * u
     private fun hash(n: Int) = ((n * 7919 + 131) % 997) / 997f
 
     // ---------------------------------------------------------------- In der Stadt
 
-    private fun tall(a: Actor?): Float = if (a == null) 44f else when (a.who) {
-        Who.BOSS -> 130f; Who.DOOM -> 124f; Who.TORNADO -> 190f; Who.DAEMON -> 76f; Who.LAMA -> 56f + max(0, a.loot) * 3f; Who.RATTE -> 20f; Who.VIRUS -> 36f; Who.HOERNCHEN, Who.ZHOERNCHEN -> 36f; Who.PILLE -> 38f; Who.SOLDAT -> 40f; Who.WOLF -> 50f; Who.VAMP -> 44f; Who.REICHER -> 46f; Who.SCHLEIM -> 66f
+    private fun tall(a: Actor?): Float = if (a == null) (if (own) (if (sc.shot!!.sim.level.hero == null) sc.f.h * 1.02f else when (sc.shot!!.sim.level.hero!!) { com.taynotfound.maehnado.Hero.SEUCHE -> 120f; com.taynotfound.maehnado.Hero.LAMA, com.taynotfound.maehnado.Hero.REITER, com.taynotfound.maehnado.Hero.ZIEGE, com.taynotfound.maehnado.Hero.WERWOLF -> 124f; else -> 100f }) else if (gate) (if (sc.shot!!.sim.inferno.gate.maw == com.taynotfound.maehnado.Maw.LOCH) 34f else 104f) else 44f) else when (a.who) {
+        Who.BOSS -> 130f; Who.TEUFEL -> 40f; Who.STREITHAHN -> 54f; Who.DOOM -> 124f; Who.TORNADO -> 190f; Who.DAEMON -> 76f; Who.LAMA -> 56f + max(0, a.loot) * 3f; Who.RATTE -> 20f; Who.VIRUS -> 36f; Who.HOERNCHEN, Who.ZHOERNCHEN -> 36f; Who.PILLE -> 38f; Who.SOLDAT -> 40f; Who.WOLF -> 50f; Who.VAMP -> 44f; Who.REICHER -> 46f; Who.SCHLEIM -> 66f
         Who.SCHURKE -> when (a.film!!.look) { Look.RIESE, Look.AFFE -> 110f; Look.ECHSE -> 140f; Look.SCHNEEMANN -> 100f; Look.VOGEL, Look.GEIST -> 84f; Look.DOPPELHAI -> 76f; Look.FLUGHAI -> 105f; Look.GLIBBER, Look.TOMATE -> 62f; Look.SPINNE, Look.NAGER, Look.AUTO -> 44f; Look.HAI -> 54f; else -> 70f }
         else -> 38f
     }
@@ -46,7 +47,7 @@ internal class Stage(private val sc: Scene) {
 
     /** Drei Schnitte in drei Sekunden: von unten, von der Seite, mitten ins Gesicht. */
     fun close(r: Reel) {
-        val b = r.debut!!; val a = b.who; x = a?.x ?: b.x; z = a?.y ?: b.y; val y = sc.lift(x, z); val t = r.t
+        val b = r.debut!!; val a = b.who; own = b.own; gate = b.gate; x = a?.x ?: b.x; z = a?.y ?: b.y; val y = sc.lift(x, z); val t = r.t
         if (r.cut == Cut.HORROR) {
             val u = t / Timing.LORE; val cut = u.toInt(); val q = u - cut
             val w = cut * 2.1f + .4f + q * .12f; val d = 300f - cut * 70f - q * 34f
@@ -63,6 +64,8 @@ internal class Stage(private val sc: Scene) {
         cam.tx = x; cam.tz = z; cam.ty = y + h * floatArrayOf(.55f, .5f, .62f)[cut]
         if (cut == 2) cam.ty -= d * if (h < 37f || a?.film != null && h < 63f) .17f else .09f
         cam.ex = x + sin(w) * d; cam.ez = z + cos(w) * d; cam.ey = y + h * floatArrayOf(.22f, .9f, .75f)[cut] + 8f
+        // In ein Loch schaut man von oben, vor einem Tor steht niemand im Weg
+        if (gate) { val hole = h < 50f; val far = if (hole) 185f else d * 1.25f; cam.ex = x + sin(w * .6f) * far; cam.ez = z + cos(w * .6f) * far; cam.ey = y + if (hole) 150f - 20f * cut else h * .55f; cam.ty = y + if (hole) -14f else h * .34f }
         cam.roll = floatArrayOf(.1f, -.07f, 0f)[cut]
         if (cut == 2 && q < .3f) { cam.tx += sin(t * 90f) * h * .03f * (1f - q / .3f); cam.ty += cos(t * 83f) * h * .03f * (1f - q / .3f) }
         cam.update()
@@ -91,7 +94,7 @@ internal class Stage(private val sc: Scene) {
 
     fun play(sh: Shoot, r: Reel) {
         x = 0f; z = 0f; sc.layer = 0; sc.f.r = 0f
-        if (r.cut == Cut.CHIEFS) chiefs(r) else if (r.page < Story.pages.size) page(r.page, r.t) else film(sh.sim, r.t)
+        if (r.cut == Cut.FINALE) finale(sh.sim, r.t) else if (r.cut == Cut.CHIEFS) chiefs(r) else if (r.page < Story.pages.size) page(r.page, r.t) else film(sh.sim, r.t)
         cam.update()
     }
 
@@ -180,11 +183,36 @@ internal class Stage(private val sc: Scene) {
         }
     }
 
+    private fun mix(a: Int, b: Int, u: Float): Int { fun q(s: Int) = lerp((a shr s and 255).toFloat(), (b shr s and 255).toFloat(), u).toInt() shl s
+        return q(16) or q(8) or q(0) }
+
+    /** Velthar zerbricht. Uebrig bleiben Scherben, ein Alpaka und ein Pups mit Hunger. */
+    private fun finale(s: Sim, t: Float) {
+        val F = com.taynotfound.maehnado.Finale; colors(0x0E0A24, 0x2A1E5A, 0x5A3F8E); val crack = ease(t, F.CRACK, F.BANG); val bang = max(0f, t - F.BANG)
+        for (i in 0..59) sc.put(Model.CUBE, m.id().t((hash(i) - .5f) * 900f, (hash(i + 11) - .4f) * 700f, -480f).rz(.78f).s(2f + 2f * abs(sin(t * 1.4f + i))), if (i % 4 == 0) 0x7FE8E0 else 0xFFF6D8, glow = 1f)
+        val shake = crack * (if (bang > 0f) 0f else 1f)
+        if (bang <= 0f) {
+            m.id().t(sin(t * 47f) * 2.4f * shake, sin(t * 53f) * 2.4f * shake, 0f).ry(t * .25f).s(4.7f).t(0f, -17f, 0f); sc.put(Model.G_WORLD, m)
+            for (i in 0..13) if (hash(i) < crack) { val a = i * 2.4f; val v = (hash(i + 3) - .5f) * 1.8f; val o = kotlin.math.cos(v); sc.put(Model.CUBE, m.id().t(sin(a) * o * 74f, sin(v) * 74f, abs(cos(a)) * o * 74f).rz(a * 3f).ry(a).s(5f, 34f * crack, 5f), 0xFFE07A, glow = 1f) }
+        } else for (i in 0..69) { val a = i * 2.4f; val v = (hash(i + 3) - .5f) * 3f; val o = cos(v); val d = 20f + hash(i) * 60f + (1f - 1f / (1f + bang * 1.6f)) * (150f + hash(i + 8) * 260f) + bang * 5f; m.id().t(sin(a) * o * d, sin(v) * d * .8f, cos(a) * o * d).ry(bang * (hash(i) - .5f) * 2f + a).rx(bang * hash(i + 2) + i).s(1.2f + hash(i + 5) * 3.4f); sc.put(Model.SHARD, m) }
+        if (bang in .01f..1.4f) for (i in 0..25) { val a = i * 2.4f; val u = bang / 1.4f; sc.put(Model.PUFF, m.id().t(sin(a) * u * 210f, cos(a * 1.7f) * u * 150f, cos(a) * u * 120f).s(44f * (1f - u) + .1f), if (i % 2 == 0) 0xFFE07A else 0xE86AB0, glow = .6f) }
+        // Auf der groessten Scherbe sitzt, wer immer uebrig bleibt
+        val ride = ease(t, F.RIDE - 1.4f, F.RIDE)
+        if (ride > 0f) { val y = -34f + sin(t * .9f) * 4f - (1f - ride) * 260f; m.id().t(0f, y, 110f).ry(.3f).rz(sin(t * .7f) * .05f).s(4.6f); sc.put(Model.SHARD, m); paka(0f, 110f, .35f + sin(t * .6f) * .2f, .95f, horn = 0xA8A49C, hop = y + 19f)
+            val gas = ease(t, 13f, 14.2f); if (gas > 0f) for (i in 0..8) { val q = i * .9f + t * 2f; sc.put(Model.PUFF, m.id().t(-34f + cos(q) * 7f, y + 34f + gas * 16f + sin(q * 1.3f) * 5f, 100f + sin(q) * 6f).s((5f + i % 3) * gas + .1f), if (i % 2 == 0) 0xB8F0A8 else 0xD8B8FF, glow = .4f) }
+            if (gas > .6f) for (q in floatArrayOf(-1f, 1f)) { sc.put(Model.EYE, m.id().t(-34f + q * 5f, y + 54f, 113f).s(3.6f), W); sc.put(Model.PUPIL, m.t(0f, .1f, .7f).s(.5f)) } }
+        val near = ease(t, F.RIDE - 1f, F.RIDE + 2f); shot(0f, lerp(-24f, -8f, near), lerp(0f, 100f, near), sin(t * .2f) * .2f, .12f, lerp(330f, 200f, near)); if (shake > 0f) { cam.tx += sin(t * 80f) * 4f * shake; cam.ty += cos(t * 91f) * 4f * shake }
+    }
+
     // ---------------------------------------------------------------- Die Anfuehrer
 
     private fun chiefs(r: Reel) {
         val b = r.debut!!; val d = b.doom!!; val t = r.t; val n = d.tale.chiefs.size; val on = Timing.speaker(d, t)
-        colors(0xFFC8E0, 0xFFE8F0, 0xFFF6D8); disc(0f, 0f, 0f, 190f, 26f, 0xE88FB8); disc(0f, 1.5f, 0f, 84f, 10f, 0xF2AFCB)
+        // Der Zuckerguss kommt vom Weltuntergang, das Dorf dahinter von hier
+        val c = sc.folk; val q = com.taynotfound.maehnado.Talk.herald(c); val g = q.bg and W
+        colors(mix(0xFFC8E0, g, .3f), mix(0xFFE8F0, g, .12f), 0xFFF6D8); disc(0f, 0f, 0f, 190f, 26f, mix(0xE88FB8, c.walls[0] and W, .45f)); disc(0f, 1.5f, 0f, 84f, 10f, mix(0xF2AFCB, c.walls[0] and W, .3f))
+        for (i in 0..4) { val a = -1f + i * .5f; sc.put(if (i % 2 == 0) Model.HOME_0 else Model.HOME_1, m.id().t(sin(a) * 150f, 0f, -cos(a) * 128f).ry(-a * .7f).s(1.05f), c.walls[i % c.walls.size] and W, c.roofs[i % c.roofs.size] and W) }
+        for (i in 0..5) { val s = if (i % 2 == 0) -1f else 1f; m.id().t(s * (74f + i * 9f), 0f, -30f - i * 9f).ry(-s * 1.1f).rz(sin(t * 40f + i) * .05f).s(1.05f); sc.citizen(i * 5 + 3, 0f, true, 0f, t + i) }
         for (i in 0..11) { val a = i * .524f; if (sin(a) < .1f) sc.put(Model.PUFF, m.id().t(cos(a) * 190f, 6f, sin(a) * 150f - 40f).s(46f, 30f, 34f), if (i % 2 == 0) W else 0xE8E0FF) }
         for (i in 0..9) sc.put(if (i % 3 == 0) Model.LOLLY else Model.FLOWER, m.id().t(-54f + i * 12f, -4f, 46f + hash(i) * 26f).ry(i * 1f).s(if (i % 3 == 0) .4f else 1.1f), intArrayOf(0xFFFFFF, 0xA8D8FF, 0xFFE07A)[i % 3])
         for (i in 0..15) { val a = i * 2.4f; sc.put(if (i % 2 == 0) Model.FLOWER else Model.LOLLY, m.id().t(cos(a) * (56f + i * 4f), -1f, sin(a) * (24f + i * 2f) - 66f).s(if (i % 2 == 0) 1.4f else .55f), intArrayOf(0xFF8FB0, 0xA8D8FF, 0xFFE07A, 0xC8F0B8)[i % 4]) }

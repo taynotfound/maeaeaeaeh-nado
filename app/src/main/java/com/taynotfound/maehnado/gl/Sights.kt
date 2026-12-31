@@ -35,11 +35,11 @@ internal fun Builder.pyr(x: Float, y: Float, z: Float, w: Float, d: Float, h: Fl
     for (i in 0..3) { val a = p[i]; val b = p[(i + 1) % 4]; quad(floatArrayOf(x + a.first, y, z + a.second, x + b.first, y, z + b.second, x, y + h, z), c, k, x, y, z) }
 }
 /** Pyramidenstumpf fuer Tuerme, die sich verjuengen. */
-internal fun Builder.taper(x: Float, y: Float, z: Float, w0: Float, d0: Float, w1: Float, d1: Float, h: Float, c: Int) {
+internal fun Builder.taper(x: Float, y: Float, z: Float, w0: Float, d0: Float, w1: Float, d1: Float, h: Float, c: Int, k: Float = OWN) {
     val p = arrayOf(-1 to -1, 1 to -1, 1 to 1, -1 to 1)
     for (i in 0..3) { val a = p[i]; val b = p[(i + 1) % 4]
-        quad(floatArrayOf(x + a.first * w0, y, z + a.second * d0, x + b.first * w0, y, z + b.second * d0, x + b.first * w1, y + h, z + b.second * d1, x + a.first * w1, y + h, z + a.second * d1), c, OWN, x, y + h / 2, z) }
-    quad(floatArrayOf(x - w1, y + h, z - d1, x + w1, y + h, z - d1, x + w1, y + h, z + d1, x - w1, y + h, z + d1), c, OWN, x, y, z)
+        quad(floatArrayOf(x + a.first * w0, y, z + a.second * d0, x + b.first * w0, y, z + b.second * d0, x + b.first * w1, y + h, z + b.second * d1, x + a.first * w1, y + h, z + a.second * d1), c, k, x, y + h / 2, z) }
+    quad(floatArrayOf(x - w1, y + h, z - d1, x + w1, y + h, z - d1, x + w1, y + h, z + d1, x - w1, y + h, z + d1), c, k, x, y, z)
 }
 internal fun Builder.bar(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, r: Float, c: Int, k: Float = OWN) = tube(floatArrayOf(x0, y0, z0, r, x1, y1, z1, r), c, k, 5)
 internal fun Builder.disc(x: Float, y: Float, z: Float, r: Float, c: Int, k: Float = OWN, t: Float = 1.2f) = at(x, y, z) { m.rx(PIF / 2); cyl(0f, 0f, r, r, -t, t, c, k, 20) }
@@ -186,6 +186,7 @@ fun Builder.sight(s: Sight) { when (s) {
     Sight.BRANDENBURG -> { base(0xB8B0A0); val c = 0xD8C49C; for (z in LR) for (k in 0..5) { val x = -40f + k * 16f; cyl(x, z * 13f, 4.4f, 3.8f, 4f, 62f, c, seg = 11); b(x, 62f, z * 13f, 5.4f, 3f, 5.4f, c) }; for (k in 0..5) b(-40f + k * 16f, 4f, 0f, 2.4f, 58f, 13f, 0xCDB88E); b(0f, 65f, 0f, 48f, 13f, 19f, c); b(0f, 78f, 0f, 50f, 3f, 21f, 0xC2AC80); b(0f, 81f, 0f, 24f, 12f, 16f, c); at(0f, 93f, 0f) { val q = 0x6FA890; for (k in 0..3) at(-13f + k * 8.6f, 0f, 9f) { soft(0f, 10f, 0f, 2.6f, 3.4f, 6f, 2f, q); for (z in LR) b(0f, 0f, z * 4f, 1f, 8f, 1f, q); tube(floatArrayOf(0f, 12f, 5f, 2f, 0f, 19f, 8f, 1.6f, 0f, 18f, 12f, 1.2f), q, seg = 6) }; disc(0f, 6f, -5f, 6f, q); at(0f, 4f, -6f) { m.s(1.1f); figure(q, 1f, 2.6f) }; bar(8f, 10f, -6f, 8f, 42f, -6f, .8f, q); disc(8f, 44f, -6f, 4f, q) }
         for (k in 0..8) { val x = -56f + k * 14f; val gone = k == 4; b(x, 0f, 38f, 6.8f, if (gone) 7f else 26f, 2f, 0xC9C6BE); if (!gone) { at(x, 27f, 38f) { m.rz(PIF / 2); cyl(0f, 0f, 3f, 3f, -7f, 7f, 0xB8B5AC, seg = 9) }; b(x, 8f, 40.4f, 5f, 9f, .5f, intArrayOf(RED, GOLD, 0x3FA7D6, 0x8D4FD0, 0x5ED08A)[k % 5]) } } }
     Sight.NEO -> { for (k in 0..4) { val a = k * 1.257f; ball(cos(a) * 34f, 8f, sin(a) * 26f, 9f, 5f, 9f, 0x7FE8FF, LIGHT, 8, 5) }; lathe(floatArrayOf(0f, 30f, 16f, 38f, 46f, 56f, 56f, 62f, 54f, 66f, 0f, 67f), 24, 0x8A93A8); cyl(0f, 0f, 57f, 57f, 61f, 63f, 0x7FE8FF, LIGHT, 24); for ((x, z, h) in listOf(Triple(0f, -4f, 88f), Triple(-26f, 6f, 54f), Triple(27f, 8f, 62f), Triple(-6f, 24f, 34f))) { cyl(x, z, 11f, 7f, 66f, 66f + h, 0xDDE4F0, seg = 12); for (k in 0..(h / 14f).toInt()) at(x, 72f + k * 13f, z) { m.rx(PIF / 2); torus(10.6f - k * .5f, 1f, 0xFF6FD0, LIGHT, 14, 4) }; dome(x, 66f + h, z, 7f, 10f, 0x7FE8FF, 12) }; for (k in 0..3) at(-44f + k * 29f, 96f + k % 2 * 40f, 34f) { soft(0f, 0f, 0f, 8f, 2.6f, 4.4f, 2f, intArrayOf(RED, GOLD, 0x5ED08A, 0xC98BFF)[k]); ball(0f, 3f, 0f, 4f, 2.6f, 3f, GLASS, seg = 7, rings = 5) } }
+    else -> ageSight(s)
 } }
 
 /** Mit oder ohne Baustelle: 1349 stand nur der Chor, dazu ein Kran, der Jahrhunderte blieb. */
