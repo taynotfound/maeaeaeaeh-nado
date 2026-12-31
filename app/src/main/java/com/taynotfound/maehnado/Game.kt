@@ -116,6 +116,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
     private var denied = 0f
     private var labFrom = Screen.MAP; private var branch = Branch.SYMPTOME; private var pickTech: Tech? = null
     private var gotDna = 0; private var newFilms = 0
+    /** Jede Runde faellt anders aus, nur im Test nicht. */
+    internal var dice: () -> Int = { (System.nanoTime() / 1000 % 9999).toInt() }
     private var poked = 0f; private var pokes = 0; private val splash = (System.nanoTime() / 1000 % 97).toInt()
 
     private val rf = RectF()
@@ -231,7 +233,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         out.stop(Sfx.FLY); out.stop(Sfx.GOAT_LAUGH)
         val hero = level.hero != null
         val lv = if (hero) heroGear(level) else IntArray(Up.entries.size) { store.level(Up.entries[it]) }
-        sim = Sim(level, lv, out, level.key * 977 + (System.nanoTime() / 1000 % 9999).toInt(), if (hero) emptySet() else Tech.entries.filter { store.tech(it) }.toSet(), if (hero) emptySet() else Film.entries.filter { store.film(it) }.toSet(), chronicle.past(level), level.hero?.let { q -> Skill.of(q).map { store.note("skill_" + it.name) }.toIntArray() } ?: IntArray(4))
+        sim = Sim(level, lv, out, level.key * 977 + dice(), if (hero) emptySet() else Tech.entries.filter { store.tech(it) }.toSet(), if (hero) emptySet() else Film.entries.filter { store.film(it) }.toSet(), chronicle.past(level), level.hero?.let { q -> Skill.of(q).map { store.note("skill_" + it.name) }.toIntArray() } ?: IntArray(4))
         show = null; showT = 0f
         paused = false; endT = 0f; fired = 0; gain = 0; gotDna = 0; newFilms = 0; offerT = 0f; wild = false; shownScrap = 0f
         out.world(when (level.region.theme) { Theme.MEER -> .82f; Theme.MOND -> .7f; Theme.HOELLE -> 1.15f; Theme.SUESS -> 1.3f; Theme.WEIHNACHT -> 1.2f; Theme.VELTHAR -> .76f; else -> 1f }, if (level.dlc == null) level.trip % 2 else level.nr % 2)

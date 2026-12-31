@@ -62,8 +62,10 @@ class Outbreak(private val s: Sim) {
     }
 
     /** Bewohner erwischt es im eigenen Haus. */
+    /** Die ersten Orte sind zum Ueben da. */
+    private val gentle = if (s.level.dlc != null) 1f else when (s.level.nr) { 0 -> .4f; 1 -> .45f; 2 -> .8f; else -> 1f }
     internal fun reap(t: Thing, by: Side, n: Int) {
-        owed[by.ordinal] += n * max(1f, appetite(by))
+        owed[by.ordinal] += n * max(1f, appetite(by)) * gentle
         // Was im Haus nicht reicht, holen sie sich nebenan
         var at: Thing? = t; var hops = 0
         while (at != null && hops++ < 6) {

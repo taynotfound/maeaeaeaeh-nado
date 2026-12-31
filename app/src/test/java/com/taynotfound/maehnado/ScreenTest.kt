@@ -65,7 +65,7 @@ abstract class Rig {
     protected val cv = Canvas(bmp)
     protected val game by lazy {
         val r = RuntimeEnvironment.getApplication().resources
-        Game(Art(r.getFont(R.font.barlow_condensed_bold), r.getFont(R.font.bowlby_one)), mem, log)
+        Game(Art(r.getFont(R.font.barlow_condensed_bold), r.getFont(R.font.bowlby_one)), mem, log).also { g -> var n = 0; g.dice = { n += 37; n } }
     }
 
     /** Zwischensequenzen haben eigene Tests, sonst wird weitergetippt. */
