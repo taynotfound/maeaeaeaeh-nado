@@ -13,7 +13,7 @@ abstract class BotTest {
     }
 
     /** lazy: Anteil der Zeit, in der der Bot traeumt und nicht steuert. */
-    protected fun play(sim: Sim, lazy: Float, keen: Boolean = false): Sim {
+    protected fun play(sim: Sim, lazy: Float, keen: Boolean = false, press: Boolean = false): Sim {
         var goal: Thing? = null
         var frame = 0
         while (sim.phase == Phase.RUN && sim.time < 400f) {
@@ -33,6 +33,7 @@ abstract class BotTest {
             val dx = (b?.x ?: hunt?.first ?: near?.first ?: g.x) - sim.x; val dy = (b?.y ?: hunt?.second ?: near?.second ?: g.y) - sim.y; val d = hypot(dx, dy)
             val dream = (frame / 30) % 10 < lazy * 10
             if (d > 12f && !dream) { sim.jx = dx / d; sim.jy = dy / d } else { sim.jx = 0f; sim.jy = 0.0001f }
+            if (press && frame % 20 == 0) sim.press()
             sim.update(1 / 60f)
             frame++
         }
@@ -221,13 +222,13 @@ class SimTest : BotTest() {
 
 /** Alle DLCs mit dem Durchschnittsbot. */
 class DlcTest : BotTest() {
-    private fun run(l: Level): Int { var lost = 0
+    private fun run(l: Level, press: Boolean = false): Int { var lost = 0
         val lv = if (l.hero != null) heroGear(l) else IntArray(Up.entries.size) { minOf(Up.MAX, 1 + (l.index + 1) / 4) }
-        for (seed in 1..6) { val s = play(Sim(l, lv, Mute, seed * 91 + l.key), .15f)
-            println("dlc=${l.dlc} ${l.nr} ${l.city.name} L${l.index} k=${s.kills.joinToString("/")} v${s.population} ${s.phase} an=${s.lostTo} t=${s.time.toInt()} puste=${s.puste.toInt()}/${s.maxPuste.toInt()} prog=${(s.progress * 100).toInt()}/${(s.target * 100).toInt()} doom=${s.doomed} boss=${s.boss != null} gebaut=${s.council.built}")
+        for (seed in 1..6) { val s = play(Sim(l, lv, Mute, seed * 91 + l.key), .15f, press = press)
+            println("dlc=${l.dlc} $press ${l.nr} ${l.city.name} L${l.index} k=${s.kills.joinToString("/")} v${s.population} ${s.phase} an=${s.lostTo} t=${s.time.toInt()} puste=${s.puste.toInt()}/${s.maxPuste.toInt()} prog=${(s.progress * 100).toInt()}/${(s.target * 100).toInt()} doom=${s.doomed} boss=${s.boss != null} gebaut=${s.council.built}")
             if (s.phase == Phase.WON) return lost; lost++ }
         return 9 }
-    private fun pack(vararg d: Dlc) { val bad = d.flatMap { q -> q.levels.map { it to run(it) } }; println("== DLC " + bad.joinToString { "${it.first.dlc}${it.first.nr}:${it.second}" }); assertTrue(bad.filter { it.second == 9 }.joinToString { it.first.dlc!!.title + " " + it.first.city.name }, bad.none { it.second == 9 }) }
+    private fun pack(vararg d: Dlc) { val bad = d.flatMap { q -> q.levels.map { it to maxOf(run(it), if (it.hero != null) run(it, true) else 0) } }; println("== DLC " + bad.joinToString { "${it.first.dlc}${it.first.nr}:${it.second}" }); assertTrue(bad.filter { it.second == 9 }.joinToString { it.first.dlc!!.title + " " + it.first.city.name }, bad.none { it.second == 9 }) }
     @Test fun epochen() = pack(Dlc.EPOCHEN)
     @Test fun nacht() = pack(Dlc.SUPERNATURAL, Dlc.ZOMBIES, Dlc.ZIEGE, Dlc.HOERNCHEN)
     @Test fun krankheit() = pack(Dlc.SEUCHE, Dlc.LAMAS, Dlc.RATTEN, Dlc.VIREN)

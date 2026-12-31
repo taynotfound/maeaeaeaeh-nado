@@ -1,5 +1,14 @@
 package com.taynotfound.maehnado.gl
 
+import com.taynotfound.maehnado.Prop
+import com.taynotfound.maehnado.Stuff
+import com.taynotfound.maehnado.Swarm
+import com.taynotfound.maehnado.Sewer
+import com.taynotfound.maehnado.Ram
+import com.taynotfound.maehnado.HatStack
+import com.taynotfound.maehnado.Golf
+import com.taynotfound.maehnado.Moon
+import com.taynotfound.maehnado.Night
 import com.taynotfound.maehnado.Actor
 import com.taynotfound.maehnado.Culture
 import com.taynotfound.maehnado.Cut
@@ -198,6 +207,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         strikes(s, sh.t)
         network(s, sh.t) { x, z -> seen(x, z) }
         for (q in s.shots) projectile(q, s, sh.t)
+        s.hero?.craft?.props?.forEach { if (seen(it.x, it.y)) prop(it, sh.t) }
         for (q in s.marks) if (seen(q.x, q.y)) {
             m.id().t(q.x, lift(q.x, q.y) + (if (q.puddle) .6f + (q.x % 1f) * .3f else .2f), q.y)
             if (q.puddle) put(Model.PUDDLE, m.s(q.w / 2, 1f, q.d / 2), q.color) else put(Model.RUBBLE, m.s(q.w, 62f, q.d), q.color)
@@ -352,30 +362,44 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         }
     }
 
+    /** Requisiten der DLC-Figuren: Graeber, Gullys, Schleim, Glut und Fahnen. */
+    private fun prop(p: Prop, t: Float) {
+        val y = lift(p.x, p.y); val end = min(1f, (p.life - p.age) * .8f)
+        when (p.kind) {
+            Stuff.GRAB -> { put(Model.PUDDLE, m.id().t(p.x, y + .5f, p.y + 9f).s(12f, 1f, 17f), if (p.spent > 0f) 0x2E231C else 0x6A4E38); put(Model.GRAVE, m.id().t(p.x, y, p.y - 8f).rz(if (p.spent > 0f) .3f else 0f)); if (p.spent <= 0f) put(Model.HOOP, m.id().t(p.x, y + 1.6f, p.y).s(22f + 2f * sin(t * 4f), 1f, 22f + 2f * sin(t * 4f)), Side.ZOMBIES.color and WHITE, glow = .5f) }
+            Stuff.GULLY -> { put(Model.PUDDLE, m.id().t(p.x, y + .5f, p.y).s(15f, 1f, 15f), 0x2A2830); for (k in -2..2) put(Model.CUBE, m.id().t(p.x + k * 5f, y + 1.3f, p.y).s(1.8f, 1f, 22f - abs(k) * 4f), 0x8C8794) }
+            Stuff.SCHLEIM -> put(Model.PUDDLE, m.id().t(p.x, y + .5f + p.x % 1f * .5f, p.y).ry(p.x).s(p.r * end * min(1f, .4f + p.age * 3f), 1f, p.r * .85f * end * min(1f, .4f + p.age * 3f)), Side.SEUCHE.color and WHITE, glow = .1f)
+            Stuff.GLUT -> { put(Model.PUDDLE, m.id().t(p.x, y + .6f, p.y).s(p.r * .7f * end, 1f, p.r * .7f * end), 0x5A2018, glow = .3f); put(Model.FLAME, m.id().t(p.x, y, p.y).ry(p.x + t).s(.8f * end * (1f + .2f * sin(t * 13f + p.x)))) }
+            Stuff.FAHNE -> { put(Model.PUDDLE, m.id().t(p.x, y + .8f, p.y).s(p.r, 1f, p.r * .8f), 0x5FBF52); put(Model.CUBE, m.id().t(p.x, y + 32f, p.y).s(1.6f, 64f, 1.6f), 0xF7F7F2); put(Model.CUBE, m.id().t(p.x + 11f, y + 55f + sin(t * 4f), p.y).ry(.2f * sin(t * 5f)).s(21f, 13f, 1f), 0xD8322A); put(Model.PUFF, m.id().t(p.x - 14f, y + 3f, p.y + 9f).s(2.6f), WHITE) }
+        }
+    }
+
     /** Eine DLC-Hauptfigur anstelle des Sturms. */
     private fun hero(h: Hero, s: Sim, sh: Shoot, dying: Float) {
         val v = hypot(s.vx, s.vy); val t = sh.t; val hot = s.hero?.hot ?: 0f
         if (v > 8f) { var d = (atan2(s.vx, s.vy) - heroYaw) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; heroYaw += d * min(1f, sh.dt * 10f) }
         heroStep += v * sh.dt * .085f
-        val y = lift(s.x, s.y); val c = h.side.color and WHITE; val wild = s.frenzy > 0f
-        put(Model.HOOP, m.id().t(s.x, y + 2.4f, s.y).s(s.r, 1f, s.r), c, glow = .35f + .15f * sin(t * 5f))
+        val craft = s.hero!!.craft; val ground = lift(s.x, s.y); val y = ground + craft.z; val c = h.side.color and WHITE; val wild = s.frenzy > 0f
+        put(Model.HOOP, m.id().t(s.x, ground + 2.4f, s.y).s(s.r, 1f, s.r), c, glow = .35f + .15f * sin(t * 5f))
         if (wild || hot > 0f) for (i in 0..15) { val p = (t * 1.6f + i * .0625f) % 1f; val a = i * 2.4f + t * 3f; put(Model.PUFF, m.id().t(s.x + cos(a) * s.r * (.5f + p * .5f), y + p * 90f, s.y + sin(a) * s.r * (.5f + p * .5f)).s(9f * sin(p * 3.1f)), c, glow = .6f) }
         val z = s.r / 33f * (1f + .12f * s.kick) * dying
         m.id().t(s.x, y, s.y).ry(heroYaw).s(z); if (s.phase == Phase.LOST) m.rz(1.5f * min(1f, sh.endT * 3f))
         val run = abs(sin(heroStep * 1.3f)) * min(1f, v / 80f); val g = sin(heroStep) * .8f
+        if (craft is Swarm) for (p in craft.pods) put(Model.VIRUS, k.id().t(p.x, lift(p.x, p.y) + 24f + 6f * sin(t * 4f + p.seed), p.y).rz(sin(t * 5f + p.seed) * .3f).ry(heroYaw).s(1.45f), c, 0xFFE45C)
+        if (craft is Sewer && craft.under > 0f) { for (n in 0..5) put(Model.PUFF, k.id().t(s.x + sin(n * 2.1f + t * 9f) * 16f, ground + 4f + 5f * abs(sin(t * 12f + n)), s.y + cos(n * 2.1f + t * 9f) * 16f).s(8f), 0x8A7A66); return }
         when (h) {
             Hero.ZOMBIE -> { m.rz(sin(heroStep * .6f) * .14f).s(2.7f); put(Model.ZOMBIE, m, 0x7A3A4A, 0x3A2A22); put(Model.CROWN, m); put(Model.MOUTH_OPEN, m); limb(Model.LEG, -2.3f, 8f, 0f, g, 0f, 0x9FB08A); limb(Model.LEG, 2.3f, 8f, 0f, -g, 0f, 0x9FB08A); for (q in SIDE) limb(Model.ARM, q * 5f, 17f, 0f, -1.45f + .16f * sin(t * 5f + q), 0f, 0x7A3A4A) }
-            Hero.ZIEGE -> { put(Model.PENTAGRAM, k.set(m).t(0f, .8f, 0f).ry(t).s(27f)); m.t(0f, 3f * run, 0f).s(2.5f); goat(0x3A2430, if (wild || hot > 0f) 1f else 0f, t, heroStep, false); put(Model.DEMON_HORNS, j.set(m).t(0f, 25f, 11.4f)); for (q in SIDE) put(Model.EYE, j.set(m).t(q * 2.6f, 27.6f, 15f).s(1.5f), 0xFF3A1E, glow = 1f) }
-            Hero.HOERNCHEN -> { m.t(0f, run * 16f, 0f).s(3.9f); put(Model.SQUIRREL, m, 0xC8682E); put(Model.HELMET, m) }
-            Hero.SEUCHE -> { val w = sin(t * 6f) * .06f; m.s(2.5f * (1f + w), 2.5f * (1f - w * 2f), 2.5f * (1f + w)); put(Model.BLOB, m, c); for (q in 0..4) { val a = t * 1.4f + q * 1.257f; put(Model.PUFF, j.set(m).t(cos(a) * 17f, 14f + 5f * sin(t * 3f + q), sin(a) * 17f).s(2.6f), c) } }
-            Hero.LAMA -> { m.t(0f, 5f * run, 0f).s(1.95f); lama(0xE8C08A, heroStep, 0xD8322A); hats(s.hero?.hats ?: 0) ; if ((s.hero?.seen ?: 0f) > 0f) put(Model.TEAR, j.set(m).t(4.4f, 42f, 11f).s(1.6f)) }
+            Hero.ZIEGE -> { val go = (craft as Ram).run; put(Model.PENTAGRAM, k.set(m).t(0f, .8f, 0f).ry(t).s(27f)); m.t(0f, 3f * run, 0f).rx(.3f * go).s(2.5f); goat(0x3A2430, if (wild || hot > 0f) 1f else 0f, t, heroStep, false); put(Model.DEMON_HORNS, j.set(m).t(0f, 25f, 11.4f)); for (q in SIDE) put(Model.EYE, j.set(m).t(q * 2.6f, 27.6f, 15f).s(1.5f), 0xFF3A1E, glow = 1f) }
+            Hero.HOERNCHEN -> { if (craft.aloft) m.rx(.5f) else m.t(0f, run * 16f, 0f); m.s(3.4f); put(Model.SQUIRREL, m, 0xC8682E); put(Model.HELMET, m) }
+            Hero.SEUCHE -> { val w = sin(t * 6f) * .06f; m.s(2.1f * (1f + w), 2.1f * (1f - w * 2f) , 2.1f * (1f + w) * (1f + min(.35f, v / 900f))); put(Model.ROTZILLA, m, c) }
+            Hero.LAMA -> { m.t(0f, 5f * run, 0f).s(1.95f); lama(0xE8C08A, heroStep, 0xD8322A); m.rz(sin(t * 14f) * .12f * (craft as HatStack).wobble); hats(s.hero?.hats ?: 0); if ((s.hero?.seen ?: 0f) > 0f) put(Model.TEAR, j.set(m).t(4.4f, 42f, 11f).s(1.6f)) }
             Hero.RATTE -> { m.t(0f, 6f * run, 0f).s(4f); put(Model.RAT, m, 0x7A7484) }
             Hero.VIRUS -> { m.t(0f, 38f + 7f * sin(t * 3f), 0f).ry(sin(t * 2f) * .2f).rz(sin(t * 4f) * .14f).s(3f * (1f + .05f * sin(t * 9f))); put(Model.VIRUS, m, c, 0xFFE45C) }
             Hero.PILLE -> { m.t(0f, 8f * abs(sin(t * 7.2f)), 0f).rz(sin(t * 7.2f) * .16f).s(2.4f); put(Model.PILL, m, c); for (q in SIDE) put(Model.PUFF, j.set(m).t(q * 7.6f, 20f, 0f).s(1.6f, 3f, 3f), 0x2B2430); put(Model.HOOP, j.set(m).t(0f, 21f, 0f).rx(1.5708f).s(8f, 1f, 9.4f), 0x2B2430) }
-            Hero.REICHER -> { m.t(0f, 3f * run, 0f).s(2.8f); human(0x2B2430, 0xDCDCE4, heroStep, false, 0f, t); put(Model.RICH, m) }
+            Hero.REICHER -> { if ((craft as Golf).cart) { m.t(0f, abs(sin(t * 18f)), 0f).s(2.8f); put(Model.GOLF_CART, m); m.t(0f, 4.6f, -2f) } else m.t(0f, 3f * run, 0f).s(2.8f); human(0xF7F7F2, 0xE8C060, if (craft.cart) 0f else heroStep, false, 0f, t); put(Model.RICH, m) }
             Hero.REITER -> { m.t(0f, 8f * run, 0f).rx(sin(heroStep * 1.3f) * .07f).s(2.1f); put(Model.HORSE, m, 0xB03A3A, 0x2B2430); m.t(0f, 17f, -2f).s(.95f); put(Model.PERSON, m, 0x3A2430, 0x2B2430); put(Model.TROOP, m, 0xB03A3A); put(Model.MOUTH_OPEN, m) }
-            Hero.WERWOLF -> { m.t(0f, 7f * run, 0f).rx(.12f).s(2.8f); wolf(0x6E5A4A, heroStep, t, hot > 0f || wild) }
-            Hero.VAMPIR -> { m.t(0f, 6f + 3f * sin(t * 2.4f), 0f).rx(v / 900f).s(2.7f); put(Model.VAMP, m, WHITE, 0x1D1B26); for (q in 0..2) { val a = t * 2.6f + q * 2.1f; put(Model.BAT, j.set(m).t(cos(a) * 15f, 26f + 4f * sin(t * 4f + q), sin(a) * 15f).ry(-a).s(.55f, .55f * (.4f + abs(sin(t * 13f + q))), .55f)) } }
+            Hero.WERWOLF -> if (!(craft as Moon).wolf) { m.t(0f, 3f * run, 0f).s(2.6f); human(0x8FA8C0, 0x6E5A4A, heroStep, false, 0f, t); put(Model.BEARD, m, 0x6E5A4A) } else { m.t(0f, 7f * run, 0f).rx(if (craft.aloft) .55f else .12f).s(2.8f); wolf(0x6E5A4A, heroStep, t, hot > 0f || wild) }
+            Hero.VAMPIR -> if ((craft as Night).bat) { m.rx(.25f).s(2.9f, 2.9f * (.5f + .7f * abs(sin(t * 11f))), 2.9f); put(Model.BAT, m) } else { m.t(0f, 6f + 3f * sin(t * 2.4f), 0f).rx(v / 900f).s(2.7f); put(Model.VAMP, m, WHITE, 0x1D1B26); for (q in 0..2) { val a = t * 2.6f + q * 2.1f; put(Model.BAT, j.set(m).t(cos(a) * 15f, 26f + 4f * sin(t * 4f + q), sin(a) * 15f).ry(-a).s(.55f, .55f * (.4f + abs(sin(t * 13f + q))), .55f)) } }
         }
     }
     private fun wolf(fur: Int, step: Float, t: Float, howl: Boolean, ice: Float = 0f) {
@@ -487,7 +511,8 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
             Who.PILLE -> { m.t(0f, abs(sin(t * 7.2f + a.variant)) * 6f, 0f).rz(sin(t * 7.2f + a.variant) * .2f); put(Model.PILL, m, intArrayOf(0xF06FD0, 0x5ED0E8, 0xFFC93A)[a.variant % 3], ice = ice) }
             Who.WOLF -> { m.t(0f, hop, 0f).s(1.35f); wolf(intArrayOf(0x6E5A4A, 0x5A5A66, 0x8A6A4A)[a.variant % 3], a.step, t, false, ice) }
             Who.VAMP -> { m.t(0f, 4f + 2f * sin(t * 2.6f + a.variant), 0f).s(1.25f); put(Model.VAMP, m, WHITE, 0x1D1B26, ice = ice) }
-            Who.REICHER -> { m.s(1.25f); human(0x2B2430, 0xDCDCE4, a.step, false, ice, t); put(Model.RICH, m, ice = ice) }
+            Who.REICHER -> { m.s(1.25f); human(0xF7F7F2, 0xE8C060, a.step, false, ice, t); put(Model.RICH, m, ice = ice) }
+            Who.SCHLEIM -> { val w = sin(t * 5f + a.variant) * .06f + if (a.laugh > 0f) .1f * sin(t * 50f) else 0f; val z = if (a.loot == 1) .62f else 1.75f; m.s(z * (1f + w), z * (1f - w * 2f), z * (1f + w)); put(Model.ROTZILLA, m, Side.SEUCHE.color and WHITE, ice = ice) }
             Who.SOLDAT -> { human(if (a.loot == 0) 0xC2392E else 0x2F6EB0, 0x5A3A24, a.step, false, ice, t); put(Model.TROOP, m, if (a.loot == 0) 0xC2392E else 0x2F6EB0, ice = ice) }
             Who.WACHE -> { val e = s.level.era; citizen(a.variant, a.step, false, ice, t, role = if (e == null) 0xE8832A else 0, guard = true); if (e == null) put(Model.SAFETY, m, ice = ice); put(if (e == Era.STEINZEIT) Model.CLUB else if (e?.old == true && e != Era.DODGE1876) Model.SPEAR else Model.SLING, m, WHITE, if (a.variant % 2 == 0) 0xB8322A else 0x2F6EB0, ice = ice) }
             Who.BUERGER -> { val b = a.loot; citizen(a.variant, a.step, false, ice, t, role = if (b == 1) 0xF4F7F8 else if (b == 2) 0xB8322A else 0); if (b == 1) put(Model.COAT, m) else put(Model.BASKET, m, if (b == 3) 0x9A6A3C else 0xB8C2C8, if (b == 3) 0xF08A24 else 0x4FB4E0); if (b == 2) put(Model.FIRE_HAT, m) }
@@ -677,7 +702,7 @@ class Scene(private val gl: Gl, private val shadowSize: Int = 1536) {
         when (q.type) {
             Shot.TIRE -> put(Model.TIRE, m.t(0f, 14.5f, 0f).ry(yaw + 1.5708f).rz(q.age * 21f))
             Shot.STEIN -> put(Model.BOULDER, m.t(0f, 14f, 0f).rx(q.age * 12f).s(1f), 0x8A8478)
-            Shot.NUSS -> { val h = s.level.hero; m.t(0f, 6f, 0f).rx(q.age * 14f); when (h) { Hero.LAMA -> put(Model.PUFF, m.s(7f), 0xDDF0C8); Hero.RATTE -> put(Model.CUBE, m.s(1.6f, 1.6f, 26f), 0xE9F2F6, glow = .3f); Hero.REICHER -> put(Model.PUFF, m.s(9f, 10f, 9f), 0xC9A45A); else -> put(Model.PUFF, m.s(7f, 9f, 7f), 0x9A6232) } }
+            Shot.NUSS -> { val h = s.level.hero; m.t(0f, 6f, 0f).rx(q.age * 14f); when (h) { Hero.LAMA -> put(Model.PUFF, m.s(7f), 0xDDF0C8); Hero.RATTE -> put(Model.CUBE, m.s(1.6f, 1.6f, 26f), 0xE9F2F6, glow = .3f); Hero.REICHER -> put(Model.PUFF, m.s(9f, 10f, 9f), 0xF7F7F2); Hero.SEUCHE -> put(Model.PUFF, m.s(8f), Side.SEUCHE.color and WHITE); else -> put(Model.PUFF, m.s(7f, 9f, 7f), 0x9A6232) } }
             Shot.BAT -> put(Model.BAT, m.t(0f, 16f, 0f).ry(yaw).s(1.5f, 1.5f * (.35f + abs(sin(q.age * 22f))), 1.5f))
             Shot.SHARK -> {
                 m.t(0f, 16f, 0f).ry(yaw + sin(q.age * 15f) * .3f).rx(sin(q.age * 9f) * .16f).s(1.45f)

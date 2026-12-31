@@ -59,8 +59,30 @@ internal fun Builder.virus() { ball(0f, 0f, 0f, 8f, 8f, 8f, T, TINT1, 14, 10); f
 internal fun Builder.pill() { cyl(0f, 0f, 6f, 6f, 8f, 16f, T, TINT1, 14); ball(0f, 8f, 0f, 6f, 5.4f, 6f, T, TINT1, 14, 9); cyl(0f, 0f, 6.1f, 6.1f, 16f, 24f, 0xFFFFFF, seg = 14); ball(0f, 24f, 0f, 6.1f, 5.4f, 6.1f, 0xFFFFFF, seg = 14, rings = 9)
     for (s in LR) { soft(s * 2.6f, 20.6f, 5.8f, 2.4f, 1.6f, .8f, .6f, INK); soft(s * 2.6f, 1.4f, .6f, 1.8f, 1.4f, 2.8f, 1f, INK) }; b(0f, 21f, 6f, 1.4f, .7f, .5f, INK); tube(floatArrayOf(-2f, 16f, 6f, .5f, 0f, 14.6f, 6.4f, .5f, 2.4f, 16.4f, 6f, .5f), INK, seg = 5); for (s in LR) at(s * 3.6f, 12f, 4.6f) { ball(0f, 0f, 0f, 1.4f, .9f, .6f, 0xFF8FB0, seg = 6, rings = 4) } }
 /** Zylinder, Monokel, Schnauzer und Geldsack fuer PERSON. */
-internal fun Builder.rich() { at(0f, 27f, 0f) { cyl(0f, 0f, 7.4f, 7.4f, 0f, 1f, INK, seg = 16); cyl(0f, 0f, 4.6f, 5f, 1f, 11f, INK, seg = 14); cyl(0f, 0f, 4.8f, 4.8f, 1f, 3f, GOLD, seg = 14) }; at(2f, 23.4f, 6f) { torus(1.9f, .4f, GOLD, seg = 12, side = 4) }; bar(3.6f, 22.4f, 6f, 4.6f, 16f, 4f, .25f, GOLD); for (s in LR) tube(floatArrayOf(0f, 20.6f, 5.6f, .9f, s * 2.6f, 20f, 5.8f, .8f, s * 4.8f, 21.8f, 5f, .3f), 0xF4F7F8, seg = 5); soft(0f, 15f, 3.2f, 2f, 4f, .6f, .4f, 0xFFFFFF)
-    at(10f, 6f, 2f) { ball(0f, 0f, 0f, 5.4f, 6f, 5f, 0xC9A45A, seg = 11, rings = 7); cyl(0f, 0f, 1.8f, 3f, 5f, 8f, 0xC9A45A, seg = 8); b(-1f, -2.6f, 4.8f, .5f, 5f, .5f, 0x3E8A5A); for (y in floatArrayOf(-2.6f, -.4f, 1.8f)) b(.4f, y, 4.8f, 1.6f, .7f, .5f, 0x3E8A5A) } }
+/** Schnoesel: weisse Schirmmuetze, Sonnenbrille, Pulli ueber den Schultern, Golfschlaeger. */
+internal fun Builder.rich() {
+    val white = 0xF7F7F2; val navy = 0x2F5EA8
+    ball(0f, 25.4f, 0f, 6f, 3.4f, 5.8f, white, seg = 14, rings = 7); soft(0f, 25.2f, 6.6f, 4.4f, .5f, 3f, .4f, white); ball(0f, 28.6f, 0f, .9f, .6f, .9f, navy, seg = 7, rings = 4)
+    for (s in LR) soft(s * 2.5f, 22.8f, 5.3f, 2.1f, 1.3f, .6f, .5f, INK); b(0f, 23.4f, 5.4f, 2f, .6f, .6f, INK)
+    for (s in LR) { tube(floatArrayOf(s * 1f, 14.4f, 4f, 1.3f, s * 4.6f, 17.6f, 2.6f, 1.7f, s * 4.4f, 18f, -2.6f, 1.8f, 0f, 16.4f, -4f, 1.8f), navy, seg = 7); soft(s * 1.4f, 12.2f, 4.3f, 1.1f, 2.4f, .7f, .5f, navy) }
+    soft(0f, 6.4f, 0f, 4.4f, 1.8f, 3.2f, 1f, 0xF59AAE); bar(9.4f, 1f, 4f, 8f, 17f, 2f, .4f, STEEL); soft(10f, 1f, 5.4f, 1f, 1f, 2.2f, .6f, INK)
+}
+/** Rotzilla: Berg aus Schleim mit zu vielen Augen, Schlabbermaul, Tropfarmen und Keimen im Bauch. */
+internal fun Builder.rotzilla() {
+    lathe(floatArrayOf(19f, 0f, 20f, 2.5f, 15f, 8f, 15.4f, 15f, 13f, 22f, 12f, 28f, 8f, 34f, 0f, 37f), 20, T, TINT1)
+    for (k in 0..7) { val a = k * .785f; ball(cos(a) * 17f, 2f, sin(a) * 17f, 5f + k % 3, 3f, 5f, T, TINT1, 9, 6) }
+    for (s in LR) { tube(floatArrayOf(s * 12f, 21f, 2f, 4.4f, s * 20f, 20f, 7f, 3.6f, s * 24f, 26f, 11f, 3.2f), T, TINT1, 9); for (f in 0..2) ball(s * (22f + f * 2.2f), 29f + f % 2 * 1.6f, 12f + f, 1.8f, 2.8f, 1.8f, T, TINT1, 7, 5); ball(s * 19f, 14f, 6f, 1.6f, 3.4f, 1.6f, T, TINT1, 7, 5) }
+    for ((x, y, r) in listOf(Triple(-5.4f, 28f, 4f), Triple(4.6f, 29.6f, 3.2f), Triple(0f, 34.4f, 2.4f))) { val z = if (y > 33f) 5f else 9f; ball(x, y, z, r, r * 1.1f, r * .8f, 0xFFFFFF, seg = 11, rings = 8); ball(x + .4f, y - .3f, z + r * .62f, r * .45f, r * .5f, r * .35f, INK, seg = 7, rings = 5) }
+    ball(0f, 17f, 13f, 7.6f, 5f, 3.4f, 0x4A5A14, seg = 14, rings = 8); ball(0f, 14.6f, 15f, 4f, 1.8f, 2f, 0xF07A9A, seg = 9, rings = 6)
+    for (k in -2..2) cone(k * 2.8f, 21.2f, 15.4f, 1.2f, -3.4f)
+    for (k in 0..4) { val a = .5f + k * .52f; at(cos(a) * 16f, 6f + k % 2 * 4f, sin(a) * 15f) { ball(0f, 0f, 0f, 2.4f, 2.4f, 2.4f, intArrayOf(0xE0517A, 0x4FC79A, 0x8A5AD0)[k % 3], seg = 8, rings = 6); for (q in 0..4) ball(cos(q * 1.26f) * 2.6f, sin(q * 1.26f) * 2.6f, .6f, .7f, .7f, .7f, intArrayOf(0xE0517A, 0x4FC79A, 0x8A5AD0)[k % 3], seg = 5, rings = 4) } }
+}
+/** Golfwagen mit Dach. */
+internal fun Builder.cart2() {
+    soft(0f, 5f, 0f, 7f, 2.4f, 11f, 1.6f, 0xF7F7F2); soft(0f, 8.4f, 9f, 6.4f, 2.6f, 2.4f, 1.4f, 0x2F5EA8); soft(0f, 8f, -3.6f, 6f, 1.2f, 3f, .8f, 0xF59AAE); soft(0f, 12f, -7f, 6f, 3.6f, 1.2f, .8f, 0xF59AAE)
+    for (s in LR) for (z in floatArrayOf(-7f, 7f)) { at(s * 7f, 3f, z) { m.rz(PIF / 2f); cyl(0f, 0f, 3f, 3f, -1f, 1f, INK, seg = 12) }; bar(s * 6f, 9f, z, s * 6f, 34f, z * .9f, .5f, STEEL) }
+    soft(0f, 35f, 0f, 8f, .9f, 10f, .7f, 0x2F5EA8); for (k in 0..2) bar(-3f + k * 3f, 8f, -9f, -3f + k * 3.4f, 21f, -11f, .5f, STEEL)
+}
 internal fun Builder.wolf() { soft(0f, 13f, 0f, 5.6f, 6f, 4f, 3f, T, TINT1); soft(0f, 8f, 0f, 4.6f, 2f, 3.4f, 1.4f, 0x3F5A8A); ball(0f, 23f, 0f, 5.6f, 5.4f, 5.2f, T, TINT1, 12, 8); soft(0f, 21f, 6.4f, 2.6f, 2.2f, 4f, 1.6f, T, TINT1); ball(0f, 22.6f, 10.4f, 1.3f, 1f, .8f, INK, seg = 7, rings = 5)
     for (s in LR) { cyl(s * 3.6f, -.6f, 2.2f, 0f, 26.6f, 33f, T, TINT1, 5); ball(s * 5f, 20f, 1f, 2.6f, 3.2f, 2.4f, T, TINT1, 7, 5); at(s * 1.4f, 19.6f, 9f) { m.rx(PIF); cyl(0f, 0f, .7f, 0f, 0f, 2.4f, 0xFFFFFF, seg = 4) } }; eyes(2.3f, 24.6f, 4.8f, 1.5f, 0xFFE45C, LIGHT); ball(0f, 13f, 3.6f, 3.2f, 4f, 1.4f, 0xE8D8C0, seg = 8, rings = 5)
     tube(floatArrayOf(0f, 9f, -3f, 1.6f, 2f, 10f, -8f, 2.6f, 3f, 14f, -11f, 1.6f, 3f, 17f, -11f, .3f), T, TINT1, 7) }

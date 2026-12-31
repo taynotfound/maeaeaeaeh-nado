@@ -74,7 +74,9 @@ enum class Who(val side: Side? = null, val human: Boolean = false) {
     /** loot ist das Heer. */
     SOLDAT(Side.KRIEG, true), WACHE(human = true), TIER,
     /** Laufbursche des Stadtrats, loot = Job. */
-    BUERGER(human = true), TORNADO(Side.TORNADO), DOOM(Side.APOKALYPSE);
+    BUERGER(human = true), TORNADO(Side.TORNADO), DOOM(Side.APOKALYPSE),
+    /** Rotzilla. loot 1 ist ein kleiner Ableger. */
+    SCHLEIM(Side.SEUCHE);
     /** Fussvolk, das der Sturm einfach frisst. */
     val prey get() = this == ZOMBIE || this == HOERNCHEN || this == ZHOERNCHEN || this in LAMA..REICHER
 }
@@ -358,10 +360,11 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
         r = radius()
     }
     val council = Council(this)
+    init { hero?.craft?.setup() }
     /** Neue Einwohner. */
     internal fun settle(n: Int) { population += n }
 
-    private fun radius() = (33f + 3.6f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 1.22f else 1f) * (if (has(Tech.KATEGORIE)) 1.14f else 1f)
+    private fun radius() = (33f + 3.6f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 1.22f else 1f) * (if (has(Tech.KATEGORIE)) 1.14f else 1f) * (hero?.craft?.bulk ?: 1f)
     fun speed() = (165f + 13f * up(Up.TEMPO)) * (if (frenzy > 0f) 1.3f else 1f) * (if (event == Event.FART) 1.4f else 1f) * (if (hero?.who == Hero.WERWOLF && hero.hot > 0f) 1.35f else 1f)
 
     // ---------------------------------------------------------------- Stadtplanung
@@ -460,9 +463,10 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
 
         val sp = speed()
         val k = min(1f, dt * 6f)
-        vx += (jx * sp - vx) * k; vy += (jy * sp - vy) * k
+        val craft = hero?.craft
+        if (craft != null) craft.steer(dt) else { vx += (jx * sp - vx) * k; vy += (jy * sp - vy) * k }
         // Mauern lenken ab, bis sie zerrieben sind
-        if (!has(Tech.PIONIER)) for (w in things) if (w.kind == Kind.WALL && w.alive && w.dist(x, y) < r * .55f) { vx *= .72f; vy *= .72f; if (rnd.nextFloat() < dt * 6f) bit(Bit.DUST, w.x + rnd(-30f, 30f), w.y, 8f, 0xFFE3CF9A.toInt(), 12f); break }
+        if (!has(Tech.PIONIER) && craft?.over != true) for (w in things) if (w.kind == Kind.WALL && w.alive && w.dist(x, y) < r * .55f) { vx *= .72f; vy *= .72f; if (rnd.nextFloat() < dt * 6f) bit(Bit.DUST, w.x + rnd(-30f, 30f), w.y, 8f, 0xFFE3CF9A.toInt(), 12f); break }
         x = (x + vx * dt).coerceIn(0f, size); y = (y + vy * dt).coerceIn(0f, size)
         r += (radius() - r) * min(1f, dt * 2f)
 
@@ -483,6 +487,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
             out.update(dt)
             ride(dt)
             council.update(dt)
+            craft?.late(dt)
             apocalypse?.update(dt)
             magic(dt)
         }
@@ -528,6 +533,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
             Who.LAMA -> pick(if (a.loot >= 0) Jokes.eater else Jokes.watcher)
             Who.RATTE -> pick(Jokes.rat)
             Who.VIRUS -> pick(Jokes.virus)
+            Who.SCHLEIM -> pick(Jokes.slime)
             Who.PILLE -> pick(Jokes.pill)
             Who.REICHER -> pick(Jokes.rich)
             Who.SOLDAT -> pick(Jokes.soldier)
@@ -608,7 +614,13 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
 
     internal val force get() = 46f * (1f + .34f * up(Up.GROESSE)) * (1f + .17f * (stage - 1)) * (if (frenzy > 0f) 2.2f else 1f) * (if (has(Tech.ZWILLING)) 1.3f else 1f)
 
+    /** Fressen geht nur mit den Fuessen am Boden. */
+    private val biting get() = started && hero?.craft?.aloft != true
+    /** Aktionsknopf der DLC-Figuren. */
+    fun press() { if (phase == Phase.RUN && offer == null) { started = true; hero?.craft?.press() } }
+
     private fun grind(dt: Float) {
+        if (!biting) return
         val dps = force * dt
         for (n in things.indices) {
             val th = things[n]
@@ -620,6 +632,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
     fun damage(th: Thing, amount: Float, from: Side = Side.STURM) {
         if (!th.alive || amount <= 0f) return
         val by = if (ally(from)) Side.STURM else from
+        if (by == Side.STURM && hero?.craft?.spares(th) == true) return
         th.hp -= if (th.kind >= Kind.HOUSE && by == Side.STURM && has(Tech.DUNKEL) && !grid.on(Line.STROM, th.x, th.y)) amount * 1.5f else amount
         th.hurt = .15f
         if (rnd.nextFloat() < .12f) bit(Bit.CHUNK, th.x + rnd(-th.w, th.w) / 2, th.y + th.d / 2, rnd(0f, th.h), wall(th), 3.5f)
@@ -647,7 +660,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
         if (a.who.side == Side.ZOMBIES && hypot(a.x - x, a.y - y) < r * 1.2f && riders.size < 7 && hero == null && !has(Tech.FILTER)) riders += Rider(a.who == Who.ZHOERNCHEN, a.variant, rnd(0f, 6.28f), rnd(.35f, .8f))
         when (a.who) {
             Who.LAMA -> { scrap += 4 + a.loot * 2; if (a.loot > 0) say("${a.loot} HÜTE!", a.x, a.y - 44f, YELLOW, false); fx.sound(Sfx.SHEEP, .8f, .7f) }
-            Who.REICHER -> { val k = if (has(Tech.ERBSCHAFT)) 3 else 1; scrap += (12 + a.loot * 6) * k; breathe(5f * k); say("ENTEIGNET!", a.x, a.y - 44f, YELLOW, true); fx.sound(Sfx.KACHING) }
+            Who.REICHER -> { val k = if (has(Tech.ERBSCHAFT)) 3 else 1; scrap += (12 + a.loot * 6) * k; breathe(5f * k); say("YACHT WEG!", a.x, a.y - 44f, YELLOW, true); fx.sound(Sfx.KACHING) }
             else -> {}
         }
         scrap += 1 + if (has(Tech.KOPFGELD)) 2 else 0
@@ -717,7 +730,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
     }
 
     /** Einen Menschen holen. */
-    private fun grab(a: Actor) {
+    internal fun grab(a: Actor) {
         if (a.gone) return
         a.gone = true; taken++; kill(Side.STURM, 1); hero?.ate(1)
         if (hero?.who == Hero.ZOMBIE && actors.count { it.who == Who.ZOMBIE } < 24) spawn(Who.ZOMBIE, a.x, a.y).timer = 0f
@@ -754,7 +767,7 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
         if (mine) { if (th.kind != Kind.BENCH) chain(th) }
         if (mine) scrap += th.kind.value * if (event == Event.SALE) 2 else 1
         if (mine && event == Event.SALE) fx.sound(Sfx.KACHING, .4f, rnd(.9f, 1.3f))
-        if (mine) count[th.kind.ordinal]++
+        if (mine) { count[th.kind.ordinal]++; hero?.craft?.fell(th) }
         if (mine) breathe(when (th.kind) {
             Kind.MAST, Kind.HYDRANT, Kind.GASKASTEN -> .8f; Kind.KRAFTWERK, Kind.WASSERTURM, Kind.GASTANK -> 8f
             Kind.WALL -> 1f; Kind.BUDE -> 5f
@@ -1089,10 +1102,10 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
             when (a.who) {
                 Who.PERSON -> {
                     a.wet -= dt
-                    if (a.high > 0f && !(started && d < r)) { a.vx = 0f; a.vy = 0f; continue }
-                    if (started && d < r * if (has(Tech.SOG)) 1.05f else .75f) { grab(a); continue }
+                    if (a.high > 0f && !(biting && d < r)) { a.vx = 0f; a.vy = 0f; continue }
+                    if (biting && d < r * if (has(Tech.SOG)) 1.05f else .75f) { grab(a); continue }
                     if (event == Event.BEER && !still && d < 520f) { a.vx = -dx / d * 74f; a.vy = -dy / d * 74f; a.x += a.vx * dt; a.y += a.vy * dt; continue }
-                    a.panic = started && d < r + 150f
+                    a.panic = started && d < r + 150f && hero?.craft?.meek != true
                     if (still || event == Event.DISCO) { a.vx = 0f; a.vy = 0f }
                     else if (a.panic) { val v = (if (has(Tech.SCHWINDEL)) 66f else 88f) * (if (a.wet > 0f) .55f else 1f); a.vx = dx / d * v; a.vy = dy / d * v }
                     else if (a.timer <= 0f) stroll(a, 26f)
@@ -1119,12 +1132,15 @@ class Sim(val level: Level, bought: IntArray, internal val fx: Fx, seed: Int = l
                     continue
                 }
                 Who.BOSS, Who.DAEMON, Who.SCHURKE, Who.TORNADO, Who.DOOM -> {}
-                Who.SOLDAT, Who.WACHE, Who.BUERGER -> { a.wet -= dt; if (started && d < r * .8f) { grab(a); continue } }
+                // Zaeh: Der Sturm muss eine Weile dranbleiben
+                Who.SCHLEIM -> { a.wet -= dt; a.laugh = 0f; if (biting && !ally(Side.SEUCHE) && d < r + 14f) { a.hp -= dt * (if (has(Tech.DESINFEKT)) 1f else .55f); a.laugh = .2f
+                    if (a.hp <= 0f) { rivalDown(a); scrap += 20; breathe(9f); say("GESUNDHEIT!", a.x, a.y - 60f, Side.SEUCHE.color, true); fx.sound(Sfx.SPLASH, .9f, .5f); repeat(14) { bit(Bit.SPLASH, a.x, a.y, 24f, Side.SEUCHE.color, 8f) }; continue } } }
+                Who.SOLDAT, Who.WACHE, Who.BUERGER -> { a.wet -= dt; if (biting && d < r * .8f) { grab(a); continue } }
                 Who.TIER -> {
                     if (hero?.who == Hero.ZIEGE) { if (!a.cursed && a.timer <= 0f) stroll(a, 18f) } else if (started && d < r * .8f) { a.gone = true; scrap += 3; breathe(1.6f); suck(a.x, a.y, Junk.PLANK, 0xFFB98A5A.toInt()); say(Jokes.noise(a.variant), a.x, a.y - 30f, WHITE, false); if (a.cursed) rivals++; fx.sound(Sfx.MOO, .5f, rnd(.6f, 1.6f)); continue }
                     if (!a.cursed) { if (started && d < r + 120f) { a.vx = dx / d * 72f; a.vy = dy / d * 72f } else if (a.timer <= 0f) stroll(a, 18f) }
                 }
-                Who.ZOMBIE, Who.HOERNCHEN, Who.ZHOERNCHEN, Who.LAMA, Who.RATTE, Who.VIRUS, Who.PILLE, Who.WOLF, Who.VAMP, Who.REICHER -> { a.wet -= dt; if (started && foe(a) && d < r * .85f) { rivalDown(a); continue } }
+                Who.ZOMBIE, Who.HOERNCHEN, Who.ZHOERNCHEN, Who.LAMA, Who.RATTE, Who.VIRUS, Who.PILLE, Who.WOLF, Who.VAMP, Who.REICHER -> { a.wet -= dt; if (biting && foe(a) && d < r * .85f) { rivalDown(a); continue } }
                 Who.GOAT -> if (a.cursed) {} else if (a.laugh > 0f) { a.vx = 0f; a.vy = 0f } else if (a.timer <= 0f) stroll(a, 14f)
                 Who.TRUCK -> {
                     val off = still || a.inked > 0f

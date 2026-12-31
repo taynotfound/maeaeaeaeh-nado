@@ -36,7 +36,7 @@ internal class Stage(private val sc: Scene) {
     // ---------------------------------------------------------------- In der Stadt
 
     private fun tall(a: Actor?): Float = if (a == null) 44f else when (a.who) {
-        Who.BOSS -> 130f; Who.DOOM -> 124f; Who.TORNADO -> 190f; Who.DAEMON -> 76f; Who.LAMA -> 56f + max(0, a.loot) * 3f; Who.RATTE -> 20f; Who.VIRUS -> 36f; Who.HOERNCHEN, Who.ZHOERNCHEN -> 36f; Who.PILLE -> 38f; Who.SOLDAT -> 40f; Who.WOLF -> 50f; Who.VAMP -> 44f; Who.REICHER -> 54f
+        Who.BOSS -> 130f; Who.DOOM -> 124f; Who.TORNADO -> 190f; Who.DAEMON -> 76f; Who.LAMA -> 56f + max(0, a.loot) * 3f; Who.RATTE -> 20f; Who.VIRUS -> 36f; Who.HOERNCHEN, Who.ZHOERNCHEN -> 36f; Who.PILLE -> 38f; Who.SOLDAT -> 40f; Who.WOLF -> 50f; Who.VAMP -> 44f; Who.REICHER -> 46f; Who.SCHLEIM -> 66f
         Who.SCHURKE -> when (a.film!!.look) { Look.RIESE, Look.AFFE -> 110f; Look.ECHSE -> 140f; Look.SCHNEEMANN -> 100f; Look.VOGEL, Look.GEIST -> 84f; Look.DOPPELHAI -> 76f; Look.FLUGHAI -> 105f; Look.GLIBBER, Look.TOMATE -> 62f; Look.SPINNE, Look.NAGER, Look.AUTO -> 44f; Look.HAI -> 54f; else -> 70f }
         else -> 38f
     }

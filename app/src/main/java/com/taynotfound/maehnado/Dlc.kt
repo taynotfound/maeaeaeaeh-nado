@@ -98,7 +98,7 @@ enum class Era(val year: String, val city: String, val joke: String, val theme: 
     PARIS1789("1789", "Paris", "Sollen sie doch Wind essen.", Theme.MILD, Sight.BASTILLE, Boss.GUILLOTINE, Doom.SINTFLUT, Style.FACHWERK, 11, 9, "Barrikaden! Das Volk übt schon mal.", "BARRIKADE!", Side.REICHE, Side.KRIEG),
     DODGE1876("1876", "Dodge City", "Zwölf Uhr mittags. Du bist pünktlich.", Theme.DESERT, Sight.SALOON, Boss.SHERIFF, Doom.GEISTER, Style.LANGHAUS, 9, 3, "Alle schießen zuerst. Und daneben.", "WAGENBURG!", Side.DROGEN, Side.HOERNCHEN),
     LONDON1888("1888", "London", "Nebel, Tee und ein sehr großer Verdächtiger.", Theme.MILD, Sight.BIGBEN, Boss.DETEKTIV, Doom.DREIBEIN, Style.FACHWERK, 6, 5, "Gaslaternen überall. Bumm überall.", "ABSPERREN!", Side.WERWOLF, Side.RATTEN),
-    NEWYORK1929("1929", "New York", "Die Kurse fallen. Die Häuser auch.", Theme.MILD, Sight.CHRYSLER, Boss.BULLE, Doom.AFFE, Style.NEU, 6, 4, "Die Reichen kaufen noch schnell alles auf.", "GOLDBARREN!", Side.REICHE, Side.DROGEN),
+    NEWYORK1929("1929", "New York", "Die Kurse fallen. Die Häuser auch.", Theme.MILD, Sight.CHRYSLER, Boss.BULLE, Doom.AFFE, Style.NEU, 6, 4, "Alles fällt. Nur der Golfball nicht.", "GOLDBARREN!", Side.REICHE, Side.DROGEN),
     BERLIN1989("1989", "Berlin", "Ausnahmsweise wollen alle, dass du durchbrichst.", Theme.MILD, Sight.BRANDENBURG, Boss.GRENZER, Doom.KNOPF, Style.NEU, 6, 13, "Die Mauer. Diesmal wirklich eine.", "MAUER!", Side.DROGEN, Side.KRIEG),
     NEOBOTTROP("2999", "Neo-Bottrop", "Hier parkt heute keiner mehr. Autos fliegen.", Theme.MOND, Sight.NEO, Boss.KI, Doom.UPDATE, Style.NEU, 7, 7, "Kraftfelder statt Sand. Prallt schöner ab.", "KRAFTFELD!", Side.VIREN, Side.HOERNCHEN);
     /** Leitungen und Autos gibt es erst spaeter. */
@@ -107,17 +107,17 @@ enum class Era(val year: String, val city: String, val joke: String, val theme: 
     val old get() = this < LONDON1888
 }
 
-/** Spielfiguren der DLCs. Sie steuern sich wie der Sturm, fressen aber auf ihre Art. */
+/** Spielfiguren der DLCs. Jede hat ihre eigene Handhabung, siehe Craft.kt. */
 enum class Hero(val side: Side, val name1: String, val energy: String, val fury: String, val special: String, val hollow: Boolean, val every: Float) {
     ZOMBIE(Side.ZOMBIES, "Oberzombie Horst", "Gehirnzucker", "Fressrausch", "GEMEINSAM SCHLURFEN!", true, 5f),
     ZIEGE(Side.ZIEGE, "Mäh-Phisto", "Höllenglut", "Meckerstunde", "MÄH-PHISTO!", false, 5f),
     HOERNCHEN(Side.HOERNCHEN, "General Haselnuss", "Nussvorrat", "Nussknacker", "NUSS-SALVE!", true, 4f),
-    SEUCHE(Side.SEUCHE, "Rotz, der Schreckliche", "Schleim", "Fieberschub", "HAAATSCHI!", true, 5f),
+    SEUCHE(Side.SEUCHE, "Rotzilla", "Schleim", "Fieberschub", "HAAATSCHI!", true, 5f),
     LAMA(Side.LAMAS, "Günther", "Unschuld", "Hutrausch", "SPUCKE!", true, 4.5f),
     RATTE(Side.RATTEN, "Nadel-Norbert", "Käse", "Nähmaschine", "LICHT AUS!", true, 7f),
     VIRUS(Side.VIREN, "Virus Nr. 1", "Wirtszellen", "Mutation", "TEILUNG!", true, 5f),
     PILLE(Side.DROGEN, "DJ Drops", "Bass", "Afterhour", "DROP!", true, 5.5f),
-    REICHER(Side.REICHE, "Graf Goldzahn", "Liquidität", "Kaufrausch", "ALLES MEINS!", true, 5f),
+    REICHER(Side.REICHE, "Thorben-Chad", "Smoothie", "Kaufrausch", "ABSCHLAG!", true, 5f),
     REITER(Side.KRIEG, "Krieg, der zweite Reiter", "Zorn", "Trommelfeuer", "FEUER FREI!", false, 5f),
     WERWOLF(Side.WERWOLF, "Wolfgang", "Mondlicht", "Vollmond", "AUUUUUH!", false, 6f),
     VAMPIR(Side.VAMPIR, "Vlad, Baujahr 1431", "Blutorangensaft", "Mitternacht", "FLEDERMÄUSE!", true, 5f)
@@ -141,7 +141,7 @@ enum class Dlc(val title: String, val blurb: String, val side: Side, vararg val 
     HOERNCHEN("Operation Nuss", "Weltherrschaft, danach Winterschlaf", Side.HOERNCHEN, *hero(Hero.HOERNCHEN,
         Stop("Boston", "Es begann im Stadtpark. Wie immer.", Sight.CUSTOM, Theme.MILD), Stop("Omaha", "Viel Mais. Keine Nuss. Rache.", Sight.BRUECKE, Theme.WARM), Stop("London", "Grau gegen Rot. Alle gegen Menschen.", Sight.BIGBEN, Theme.MILD),
         Stop("Seoul", "Turm auf Berg. Ideal zum Nüsseverstecken.", Sight.NAMSAN, Theme.MILD), Stop("Tokio", "Ihr wartet auf die Echse? Tja.", Sight.TOKYOTOWER, Theme.MILD))),
-    SEUCHE("Hatschi!", "Klein, grün und nicht krankgeschrieben", Side.SEUCHE, *hero(Hero.SEUCHE,
+    SEUCHE("Rotzilla", "Riesiges Keimschleimmonster. Nicht krankgeschrieben.", Side.SEUCHE, *hero(Hero.SEUCHE,
         Stop("Köln", "Karneval. Alle bützen. Perfekt.", Sight.DOM, Theme.MILD), Stop("Miami", "Klimaanlage auf 16 Grad. Danke!", Sight.ARTDECO, Theme.WARM), Stop("Buenos Aires", "Ein Mate-Strohhalm für alle.", Sight.OBELISK, Theme.WARM),
         Stop("Bangkok", "Straßenküche, Straßenhusten.", Sight.WATARUN, Theme.WARM), Stop("Mumbai", "Der Zug ist voll. Tief einatmen!", Sight.GATEWAY, Theme.WARM))),
     LAMAS("Günther und Detlef", "Friss heimlich. Sammle Hüte. Detlef darf nichts merken.", Side.LAMAS, *hero(Hero.LAMA,
@@ -156,7 +156,7 @@ enum class Dlc(val title: String, val blurb: String, val side: Side, vararg val 
     DROGEN("Bis einer umfällt", "Sieht bunt aus. Endet am Boden. Lass es.", Side.DROGEN, *hero(Hero.PILLE,
         Stop("Berlin", "Die Schlange ist länger als dein Leben.", Sight.FERNSEHTURM, Theme.MILD), Stop("Köln", "Seit elf Uhr elf wach.", Sight.DOM, Theme.MILD), Stop("Miami", "Neonlicht verzeiht nichts.", Sight.ARTDECO, Theme.WARM),
         Stop("Bangkok", "Eimer mit Strohhalm. Was soll schiefgehen.", Sight.WATARUN, Theme.WARM), Stop("Rio de Janeiro", "Vier Tage Umzug, drei Tage Koma.", Sight.CHRISTUS, Theme.WARM))),
-    REICHE("Mietwahnsinn", "Töte mit Armut. Der der anderen.", Side.REICHE, *hero(Hero.REICHER,
+    REICHE("Mietwahnsinn", "Kauf die Stadt. Mach Golfplatz draus.", Side.REICHE, *hero(Hero.REICHER,
         Stop("Monaco", "Hier bist du der Arme. Ändere das.", Sight.CASINO, Theme.WARM), Stop("Zermatt", "Der Berg kostet jetzt Eintritt.", Sight.MATTERHORN, Theme.ALPINE), Stop("Berlin", "Einzimmerwohnung, 4800 kalt.", Sight.FERNSEHTURM, Theme.MILD),
         Stop("Kapstadt", "Meerblick gekauft. Meer auch.", Sight.TAFELBERG, Theme.WARM), Stop("New York", "Luft über der Stadt: auch deine.", Sight.FREIHEIT, Theme.MILD))),
     KRIEG("Vorgartenkrieg", "Es ging um einen Zaun. Jetzt reitest du.", Side.KRIEG, *hero(Hero.REITER,

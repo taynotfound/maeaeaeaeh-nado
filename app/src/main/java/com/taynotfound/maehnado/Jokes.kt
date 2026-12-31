@@ -22,7 +22,8 @@ object Jokes {
     val rat = listOf("Pssst. Schlaf schön.", "Piks!", "Nur ein kleiner Stich.", "Licht aus, Nadel raus.", "Akupunktur! Sozusagen.")
     val virus = listOf("Ich teile gern. Mich.", "Darf ich rein?", "Mutieren macht Spaß!", "Wo ist deine Nase?", "Seife? IIIH!")
     val pill = listOf("UNZ UNZ UNZ!", "Nur eine! Haha. Nein.", "Wer schläft, verliert!", "Drop it! Ihn. Den Kreislauf.", "Afterhour für immer!")
-    val rich = listOf("Miete rauf!", "Ich kaufe das. Alles.", "Arm? Einfach nicht machen!", "Wer ist dieser Hunger?", "Steuern? Welche Steuern?", "Sozial ist, was mir gehört.")
+    val rich = listOf("Hier fehlt ein Golfplatz.", "Papa hat ein Boot. Das Boot hat ein Boot.", "Arm? Einfach nicht machen!", "Sorry, bin gerade auf Sylt. Mental.", "Handicap? Ja, Charakter.", "Ist der Smoothie regional?")
+    val slime = listOf("BLUBB. Umarmung?", "Ich war mal ein Taschentuch!", "Hände waschen? Womit?", "Ich bin 90 % Rotz, 10 % Gefühl.", "HATSCH… nee, doch nicht.")
     val soldier = listOf("Für die linke Straßenseite!", "Wer hat angefangen? Egal!", "Mein Zaun! Meiner!", "Rückzug nach vorn!", "Friede? Erst gewinnen!")
     val guard = listOf("Bürgerwehr! Zurück!", "Nicht in unserer Straße!", "Mit Bratpfanne und Mut!", "Mehr Sand! MEHR SAND!", "Haltet die Mauer!")
     val wolf = listOf("Auuuu! Tschuldigung. Reflex.", "Wer ist hier der Brave?", "Ich hab Flöhe. Und dich.", "Rasieren lohnt nicht.")
@@ -96,7 +97,7 @@ object Jokes {
         News.RAT to listOf("Ratten mit Nadeln unterwegs. Schlaf gestrichen.", "Schneiderei vermisst 4000 Nadeln.", "Akupunktur jetzt kostenlos und unfreiwillig."),
         News.VIRUS to listOf("Virus hat sich geteilt. Über die Hälfte ist begeistert.", "Seife ausverkauft. Virus erleichtert."),
         News.PILL to listOf("Party läuft seit drei Tagen. Gäste eher nicht mehr.", "Polizei warnt: bunt, klein, saudumm.", "Tanzfläche voll. Notaufnahme auch."),
-        News.RICH to listOf("Milliardär kauft Straße. Straße muss raus.", "Miete steigt. Bewohner sinken.", "Trickle-down: Es war Regen."),
+        News.RICH to listOf("Wohnviertel wird Golfplatz. Loch 1 ist Ihr Bad.", "Schnösel parkt Yacht auf Gehweg.", "Golfwagen überholt Krankenwagen."),
         News.WAR to listOf("Linke Straßenseite erklärt rechter den Krieg.", "Krieg ausgebrochen. Grund wird nachgereicht.", "Frieden scheitert an Parkplatz."),
         News.WALL to listOf("Bürger bauen Sandmauer. Wirbel bedankt sich für Sand.", "Bauhof meldet: Sandkästen leer.", "Freiwillige stapeln Säcke. Und Mut."),
         News.WOLF to listOf("Vollbartträger heult Mond an. Anwohner auch.", "Hundesteuer für Nachbarn gefordert."),

@@ -67,6 +67,8 @@ enum class Screen { TITLE, MAP, SHOP, PLAY, LAB, FILMS, STORY, DLC, STOPS }
 class Game(private val art: Art, private val store: Store, private val out: Speaker, private val updater: Updater? = null) {
     companion object {
         const val W = 400f
+        /** Mitte des Aktionsknopfs. */
+        private const val BX = 342f
         private const val NIGHT = 0xFF17252E.toInt()
         private const val VIOLET = 0xFF8D4FD0.toInt()
     }
@@ -126,9 +128,16 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
 
     fun down(px: Float, py: Float) {
         curX = px / scale - wrap; curY = py / scale
+        if (playing() && sim?.hero != null && hypot(curX - BX, curY - by) < 50f) { sim?.press(); return }
         downX = curX; downY = curY; lastY = curY
         held = true; dragged = false
     }
+
+    /** Liegt ein Daumen auf dem Schirm? */
+    val busy get() = held
+    /** Zweiter Finger: der Aktionsknopf, egal wo er landet. */
+    fun second() { if (playing()) sim?.press() }
+    private val by get() = h - bottom - 104f
 
     fun move(px: Float, py: Float) {
         if (!held) return
@@ -147,7 +156,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         sim?.let { it.jx = 0f; it.jy = 0f }
         if (screen == Screen.MAP && dragged && abs(curX - downX) > 50f) { flip(if (curX < downX) 1 else -1); return }
         if (dragged && !(playing())) { if (hypot(curX - downX, curY - downY) > 24f) return }
-        val hit = hits.lastOrNull { downX in it.l..it.r && downY in it.t..it.b } ?: return
+        val hit = hits.lastOrNull { downX in it.l..it.r && downY in it.t..it.b } ?: run { if (playing() && !dragged) sim?.press(); return }
         if (hypot(curX - downX, curY - downY) < 30f) { out.sound(Sfx.CLICK); hit.act() }
     }
 
@@ -499,7 +508,7 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             Side.VAMPIR -> { for (q in intArrayOf(-1, 1)) art.seg(c, x + q * 4f * k, y + 6f * k, x + q * 4f * k, y + 13f * k, w, 3.4f * k); art.seg(c, x - 8f * k, y + 6f * k, x + 8f * k, y + 6f * k, INK, 2.4f * k) }
             Side.ZIEGE, Side.KRIEG -> { for (q in intArrayOf(-1, 1)) art.seg(c, x + q * 9f * k, y - 14f * k, x + q * 17f * k, y - 26f * k, INK, 5f * k); art.seg(c, x - 6f * k, y + 9f * k, x + 6f * k, y + 9f * k, INK, 3f * k) }
             Side.WERWOLF, Side.RATTEN, Side.HOERNCHEN -> { for (q in intArrayOf(-1, 1)) art.oval(c, x + q * 13f * k, y - 17f * k, 6f * k, 7f * k, INK); for (q in intArrayOf(-1, 1)) art.rect(c, x + q * 2.6f * k - 2f * k, y + 7f * k, x + q * 2.6f * k + 2f * k, y + 14f * k, w) }
-            Side.REICHE -> { art.rect(c, x - 11f * k, y - 34f * k, x + 11f * k, y - 17f * k, INK); art.rect(c, x - 17f * k, y - 19f * k, x + 17f * k, y - 15f * k, INK); art.ovalLine(c, x + 7f * k, y - 3f * k, 8f * k, 8f * k, YELLOW, 2f * k) }
+            Side.REICHE -> { art.rect(c, x - 14f * k, y - 19f * k, x + 14f * k, y - 11f * k, w); art.rect(c, x - 4f * k, y - 13f * k, x + 21f * k, y - 9f * k, w); for (q in intArrayOf(-1, 1)) art.rect(c, x + q * 7f * k - 6f * k, y - 6f * k, x + q * 7f * k + 6f * k, y + 2f * k, INK); art.seg(c, x - 13f * k, y - 4f * k, x + 13f * k, y - 4f * k, INK, 2.4f * k); art.seg(c, x - 5f * k, y + 10f * k, x + 7f * k, y + 8f * k, w, 3f * k) }
             Side.LAMAS -> { art.rect(c, x - 19f * k, y - 17f * k, x + 19f * k, y - 13f * k, INK); art.oval(c, x, y - 18f * k, 10f * k, 8f * k, INK); art.oval(c, x, y + 9f * k, 6f * k, 4f * k, INK) }
             else -> { art.line.color = INK; art.line.strokeWidth = 3f * k; rf.set(x - 9f * k, y - 2f * k, x + 9f * k, y + 12f * k); c.drawArc(rf, 10f, 160f, false, art.line) }
         }
@@ -787,6 +796,18 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
         if (s.flash > 0f) art.rect(c, l, 0f, r, h, alpha(WHITE, s.flash * .55f))
     }
 
+    /** Aktionsknopf und Vorrat der DLC-Figur. */
+    private fun grip(c: Canvas, q: Avatar) {
+        val g = q.craft; val on = g.ready >= 1f; val s = sim ?: return
+        val z = if (g is Conga && g.hit) 5f else if (on) 1.5f * sin(t * 5f) else 0f
+        art.oval(c, BX, by, 43f + z, 43f + z, INK); art.oval(c, BX, by, 38f + z, 38f + z, if (on) q.who.side.color else 0xFF6A6675.toInt()); badge(c, BX, by, 19f, q.who.side)
+        if (!on) { art.line.color = WHITE; art.line.strokeWidth = 5f; rf.set(BX - 39f, by - 39f, BX + 39f, by + 39f); c.drawArc(rf, -90f, 360f * g.ready, false, art.line) }
+        art.text(c, g.label, BX, by + 62f, 21f, WHITE, art.sign, Paint.Align.CENTER, 112f, 5f)
+        if (g.note.isNotEmpty()) art.text(c, g.note, BX + 48f, by - 54f, 20f, YELLOW, art.sign, Paint.Align.RIGHT, 230f, 5f)
+        val show = min(1f, min((s.time - 3.8f) * 4f, (11f - s.time) * 3f))
+        if (show > 0f && s.level.key != 0) { val y = h - bottom - 250f; art.plate(c, 18f, y, 382f, y + 78f, WHITE, INK, 12f); art.para(c, g.how, 34f, y + 32f, 21f, INK, 332f, 24f) }
+    }
+
     private fun hud(c: Canvas, s: Sim) {
         if (s.phase != Phase.RUN) return
         ticker(c, s)
@@ -851,7 +872,8 @@ class Game(private val art: Art, private val store: Store, private val out: Spea
             art.oval(c, 34f, hy, 25f + z, 25f + z, INK); badge(c, 34f, hy, 15f + z, q.who.side)
             art.line.color = YELLOW; art.line.strokeWidth = 4f; rf.set(12f - z, hy - 22f - z, 56f + z, hy + 22f + z); c.drawArc(rf, -90f, 360f * q.load, false, art.line)
             art.text(c, q.who.special.trimEnd('!').lowercase().replaceFirstChar { it.uppercase() }, 66f, hy + 7f, 19f, WHITE, outline = 4f)
-            if (q.who == Hero.LAMA) art.text(c, if (q.seen > 0f) "Detlef guckt! Ganz normal tun!" else "${q.hats} Hüte", 14f, hy + 48f, 20f, if (q.seen > 0f && (t * 6).toInt() % 2 == 0) RED else YELLOW, outline = 5f)
+            grip(c, q)
+            if (q.who == Hero.LAMA) art.text(c, if (q.seen > 0f) "Detlef guckt! Stehen bleiben!" else "${q.hats} Hüte", 14f, hy + 48f, 20f, if (q.seen > 0f && (t * 6).toInt() % 2 == 0) RED else YELLOW, outline = 5f)
         }
         s.event?.let { e -> if (e.length > 3f) {
             art.round(c, 232f, y2 + 58f, 334f, y2 + 86f, 9f, INK); art.round(c, 234f, y2 + 60f, 234f + 98f * (s.eventLeft / max(e.length, s.eventLeft)).coerceIn(.12f, 1f), y2 + 84f, 7f, VIOLET)

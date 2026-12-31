@@ -169,12 +169,15 @@ class GameView(ctx: Context, private val game: Game) : FrameLayout(ctx), GLSurfa
 
     override fun onInterceptTouchEvent(e: MotionEvent) = true
 
+    /** Finger, der lenkt. */
+    private var thumb = -1
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         lock.withLock {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> game.down(e.x, e.y)
-                MotionEvent.ACTION_MOVE -> game.move(e.x, e.y)
-                MotionEvent.ACTION_UP -> game.up()
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { val n = e.actionIndex; if (game.busy) game.second() else { thumb = e.getPointerId(n); game.down(e.getX(n), e.getY(n)) } }
+                MotionEvent.ACTION_MOVE -> { val n = e.findPointerIndex(thumb); if (n >= 0) game.move(e.getX(n), e.getY(n)) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> if (e.getPointerId(e.actionIndex) == thumb) { thumb = -1; game.up() }
                 MotionEvent.ACTION_CANCEL -> game.cancel()
             }
         }

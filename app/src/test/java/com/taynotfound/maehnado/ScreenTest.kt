@@ -278,7 +278,7 @@ class CastTest : Rig() {
     @Test fun anfuehrerA() = dooms(0, 18)
     @Test fun anfuehrerB() = dooms(18, Doom.entries.size)
 
-    @Test fun vorstellungen() { val who = listOf(Side.LAMAS to Who.LAMA, Side.RATTEN to Who.RATTE, Side.VIREN to Who.VIRUS, Side.DROGEN to Who.PILLE, Side.REICHE to Who.REICHER, Side.KRIEG to Who.SOLDAT, Side.WERWOLF to Who.WOLF, Side.VAMPIR to Who.VAMP, Side.TORNADO to Who.TORNADO, Side.ZIEGE to Who.DAEMON, Side.HOERNCHEN to Who.HOERNCHEN, Side.ZOMBIES to Who.ZOMBIE)
+    @Test fun vorstellungen() { val who = listOf(Side.LAMAS to Who.LAMA, Side.RATTEN to Who.RATTE, Side.VIREN to Who.VIRUS, Side.DROGEN to Who.PILLE, Side.REICHE to Who.REICHER, Side.KRIEG to Who.SOLDAT, Side.WERWOLF to Who.WOLF, Side.VAMPIR to Who.VAMP, Side.TORNADO to Who.TORNADO, Side.ZIEGE to Who.DAEMON, Side.HOERNCHEN to Who.HOERNCHEN, Side.ZOMBIES to Who.ZOMBIE, Side.SEUCHE to Who.SCHLEIM)
         sheet("94_vorstellung", who.size, 6) { k -> watch = false; game.play(12); drive(.6f); game.up(); val s = game.sim!!; val a = s.spawn(who[k].second, s.x + 150f, s.y + 90f); if (k == 0) a.loot = 7; if (k == 8) { s.out.twin = a; }; present({ it.debuts += Debut(who[k].first.title, Motto.of(who[k].first), who[k].first.color, a.x, a.y, a, who[k].first) }, 2.5f) }
         game.play(12); watch = false; drive(1f); val s = game.sim!!; val a = s.spawn(Who.LAMA, s.x + 120f, s.y + 60f); a.loot = 5; present({ it.introduce(Side.LAMAS, a, a.x, a.y) }, .5f); shot("95_lama_a"); repeat(60) { game.update(1 / 60f) }; shot("95_lama_b"); repeat(62) { game.update(1 / 60f) }; shot("95_lama_c")
         tap(200f, 400f); assertEquals(null, game.show); assertEquals(Phase.RUN, s.phase)
@@ -293,7 +293,7 @@ class EraTest : Rig() {
     @Test fun epochenB() = eras(4, 9)
     @Test fun epochenC() = eras(9, 13)
 
-    @Test fun heldenbilder() { for (h in Hero.entries) { val l = Dlc.entries.flatMap { it.levels }.first { it.hero == h }; watch = false; game.play(l); drive(14f); assertTrue("$h frisst nicht", game.sim!!.kills[0] > 0); shot("98_held_" + h.name.lowercase()) } }
+    @Test fun heldenbilder() { for (h in Hero.entries) { val l = Dlc.entries.flatMap { it.levels }.first { it.hero == h }; watch = false; game.play(l); drive(9f); game.up(); game.second(); drive(.45f); assertTrue("$h frisst nicht", game.sim!!.kills[0] > 0); assertTrue("$h: Knopf tut nichts", game.sim!!.hero!!.craft.let { it.ready < 1f || it is Golf }); shot("98_held_" + h.name.lowercase()) } }
 
     @Test fun wahrzeichen() { val all = (World.levels + Dlc.entries.flatMap { it.levels }).distinctBy { it.sight }; for (part in 0..3) sheet("99_wahrzeichen_$part", minOf(21, all.size - part * 21), 7, 260, 420) { k -> val l = all[part * 21 + k]; watch = false; game.play(l); val s = game.sim!!; frame(2); s.things.first { it.kind == Kind.LANDMARK }.let { s.x = it.x + 20f; s.y = it.y + 150f }; frame(5); s.time = 9f; game.update(.001f) } }
 }

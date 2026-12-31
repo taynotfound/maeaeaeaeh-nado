@@ -79,7 +79,7 @@ class Outbreak(private val s: Sim) {
         if (active(Side.ZOMBIES)) zombies(dt)
         squirrels(dt); goat(dt); films(dt); arrivals(dt); landlords(dt); defence(dt)
         for (n in s.actors.indices) { val a = s.actors[n]; if (!a.gone) when (a.who) {
-            Who.LAMA -> lama(a, dt); Who.RATTE -> rat(a, dt); Who.VIRUS -> virus(a, dt); Who.PILLE -> pill(a, dt); Who.REICHER -> rich(a, dt); Who.SOLDAT -> soldier(a, dt); Who.WACHE -> guard(a, dt); Who.WOLF -> wolf(a, dt); Who.VAMP -> vamp(a, dt); Who.TORNADO -> twister(a, dt)
+            Who.LAMA -> lama(a, dt); Who.RATTE -> rat(a, dt); Who.VIRUS -> virus(a, dt); Who.SCHLEIM -> slime(a, dt); Who.PILLE -> pill(a, dt); Who.REICHER -> rich(a, dt); Who.SOLDAT -> soldier(a, dt); Who.WACHE -> guard(a, dt); Who.WOLF -> wolf(a, dt); Who.VAMP -> vamp(a, dt); Who.TORNADO -> twister(a, dt)
             Who.TIER, Who.GOAT -> if (a.cursed) beast(a, dt)
             Who.ZOMBIE, Who.ZHOERNCHEN -> zombie(a, dt); Who.HOERNCHEN -> squirrel(a, dt); Who.SCHURKE -> villain(a, dt); else -> {} } }
     }
@@ -91,7 +91,7 @@ class Outbreak(private val s: Sim) {
             reseed -= dt
             if (reseed <= 0f && s.time > 4f) {
                 reseed = 9f; val h = s.things.filter { it.alive && it.people > 0 && it.dist(s.x, s.y) > 160f }
-                if (h.isNotEmpty()) { infect(h[(s.luck() * h.size).toInt().coerceAtMost(h.size - 1)]); if (!seeded) { seeded = true; s.news(News.PLAGUE, true); s.curse(Side.SEUCHE) } }
+                if (h.isNotEmpty()) { val q = h[(s.luck() * h.size).toInt().coerceAtMost(h.size - 1)]; infect(q); if (count(Who.SCHLEIM) == 0) s.spawn(Who.SCHLEIM, q.x, q.y + q.d / 2 + 14f); if (!seeded) { seeded = true; s.news(News.PLAGUE, true); s.curse(Side.SEUCHE) } }
             }
         }
         val slow = if (s.has(Tech.DESINFEKT)) .5f else 1f
@@ -114,6 +114,14 @@ class Outbreak(private val s: Sim) {
                 else if (cough <= 0f && hypot(a.x - s.x, a.y - s.y) < 300f) { cough = 2.4f; s.fx.sound(Sfx.COUGH, .4f, .8f + s.luck() * .5f) }
             }
         }
+    }
+    /** Rotzilla schleimt sich von Haus zu Haus. */
+    private fun slime(a: Actor, dt: Float) {
+        a.bite -= dt
+        if (a.frozen > 0f) { a.vx = 0f; a.vy = 0f; return }
+        val h = a.aim
+        if (h == null || !h.alive || h.sick || h.people <= 0) { a.aim = house(a.x, a.y) { !it.sick }; a.vx = 0f; a.vy = 0f; return }
+        if (h.dist(a.x, a.y) > 10f) { toward(a, h.x, h.y + h.d / 2, if (a.loot == 1) 66f else 34f); a.bite = 2f } else { a.vx = 0f; a.vy = 0f; if (a.bite <= 0f) { infect(h); s.say("SCHLEIM!", h.x, h.y - h.h, Side.SEUCHE.color, false); s.fx.sound(Sfx.BLUBB, .4f, .6f) } }
     }
     fun infect(t: Thing) { t.sick = true; t.fever = 0f }
     /** Impfaktion: die Haelfte wird gesund. */

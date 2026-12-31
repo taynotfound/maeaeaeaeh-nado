@@ -250,7 +250,7 @@ enum class Model(val make: Builder.() -> Unit) {
     GONDOLA({ soft(0f, -11f, 0f, 9f, 6f, 8f, 3f, W, TINT1); cyl(0f, 0f, 10.4f, 3f, -3f, 1.4f, 0xFFFFFF.c, seg = 12); soft(0f, -9f, 7.6f, 6.4f, 2.6f, .8f, .6f, GLASS) }),
     // ---------------------------------------------------------------- Zweites Ensemble (Cast.kt)
     LAMA({ lama() }), ALPACA({ alpaca() }), STICK({ stick() }), HAT_TOP({ hat(0) }), HAT_COWBOY({ hat(1) }), HAT_BOWLER({ hat(2) }),
-    RAT({ rat() }), VIRUS({ virus() }), PILL({ pill() }), RICH({ rich() }), WOLF({ wolf() }), VAMP({ vamp() }), BAT({ bat() }),
+    RAT({ rat() }), VIRUS({ virus() }), PILL({ pill() }), RICH({ rich() }), ROTZILLA({ rotzilla() }), GOLF_CART({ cart2() }), WOLF({ wolf() }), VAMP({ vamp() }), BAT({ bat() }),
     TROOP({ troop() }), SPEAR({ spear() }), CLUB({ club() }), SLING({ sling() }), SAFETY({ safety() }),
     DOG({ dog() }), SHEEP({ sheep() }), PIG({ pig() }), HORSE({ horse() }), ELEPHANT({ elephant() }), LION({ lion() }), GIRAFFE({ giraffe() }),
     BASKET({ basket() }), FIRE_HAT({ fireHat() }),
@@ -342,7 +342,7 @@ private fun Builder.pane(x: Float, y: Float, z: Float, s: Float) { box(x - .6f, 
 private fun Builder.balcony(x: Float, y: Float, z: Float) { box(x - 5f, y - 6f, z, x + 5f, y + 6f, z + .8f, GLASS); box(x - 7f, y - 7.6f, z, x + 7f, y - 6f, z + 8f, 0xEDE8E2); box(x - 7f, y - 6f, z + 7f, x + 7f, y - .6f, z + 8f, W, TINT2); for (k in 0..1) ball(x - 3f + k * 6f, y + .8f, z + 7.4f, 2f, 1.8f, 1.4f, if (k == 0) 0xE8455A else 0x5E9A45, seg = 7, rings = 5) }
 private fun Builder.flatRoof(w: Float, d: Float, h: Float) { box(-w / 2 - 2f, h - 1f, -d / 2 - 2f, w / 2 + 2f, h + 2f, d / 2 + 2f, W, TINT2); val x = w / 2 + 2f; val z = d / 2 + 2f; box(-x, h + 2f, z - 3f, x, h + 5.4f, z, W, TINT2); box(-x, h + 2f, -z, x, h + 5.4f, -z + 3f, W, TINT2); for (s in SIDES) box(s * (x - 1.5f) - 1.5f, h + 2f, -z, s * (x - 1.5f) + 1.5f, h + 5.4f, z, W, TINT2) }
 private fun Builder.hedge(x: Float, z: Float, w: Float) = soft(x, 3.4f, z, w, 3.6f, 2.6f, 2f, 0x5E9A45)
-private fun Builder.cone(x: Float, y: Float, z: Float, r: Float, h: Float) = at(x, y, z) { if (h < 0) m.rx(PI.toFloat()); cyl(0f, 0f, r, 0f, 0f, abs(h), 0xFFFFFF, seg = 5) }
+internal fun Builder.cone(x: Float, y: Float, z: Float, r: Float, h: Float) = at(x, y, z) { if (h < 0) m.rx(PI.toFloat()); cyl(0f, 0f, r, 0f, 0f, abs(h), 0xFFFFFF, seg = 5) }
 /** Flosse in der y/z-Ebene, h hoch, l lang, nach hinten gezogen. */
 private fun Builder.fin(x: Float, y: Float, z: Float, h: Float, l: Float, back: Float, col: Int = 0x6F8CA3) {
     val a = floatArrayOf(x - 1.3f, y - 2f, z + l / 2, x + 1.3f, y - 2f, z + l / 2, x + .3f, y + h, z - l * .55f + back, x - .3f, y + h, z - l * .55f + back)
