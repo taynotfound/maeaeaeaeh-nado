@@ -14,6 +14,9 @@ class MesaGl : Gl {
     private val ctx: Long
 
     init {
+        // Eigener Ordner je Testprozess: Entpacken mehrere gleichzeitig in denselben, stuerzt die JVM mit SIGBUS ab
+        val own = java.nio.file.Files.createTempDirectory("maehnado-gl").toFile().also { it.deleteOnExit() }
+        org.lwjgl.system.Configuration.SHARED_LIBRARY_EXTRACT_PATH.set(own.path)
         display = EGL15.eglGetDisplay(0L) // EGL_PLATFORM=surfaceless, siehe build.gradle.kts
         val a = MemoryUtil.memAllocInt(1); val b = MemoryUtil.memAllocInt(1)
         check(EGL15.eglInitialize(display, a, b)) { "Kein EGL" }
